@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Text;
 using ReaderRadio.Models;
@@ -9,7 +8,7 @@ using ReaderRadio.Models;
 namespace ReaderRadio.Devices.Mototrbo
 {
     /// <summary>
-    /// Запускает локальный скрипт read_DP.ps1 из текущей директории приложения,
+    /// Запускает локальный 32-битный скрипт read_DP.ps1 из текущей директории приложения,
     /// используя библиотеки из соседней подпапки MototrboLibs.
     /// </summary>
     internal sealed class MototrboPortProtocol
@@ -28,10 +27,10 @@ namespace ReaderRadio.Devices.Mototrbo
             string libsDir = Path.Combine(currentDir, "MototrboLibs");
 
             if (!File.Exists(scriptPath))
-                throw new FileNotFoundException($"В текущей папке приложения не найден скрипт: {scriptPath}");
+                throw new FileNotFoundException($"В папке приложения не найден скрипт: {scriptPath}");
 
             if (!Directory.Exists(libsDir))
-                throw new DirectoryNotFoundException($"В текущей папке приложения не найдена папка библиотек: {libsDir}");
+                throw new DirectoryNotFoundException($"В папке приложения не найдена папка библиотек: {libsDir}");
 
             string ps32Path = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.Windows),
@@ -65,66 +64,8 @@ namespace ReaderRadio.Devices.Mototrbo
                 if (proc.ExitCode != 0)
                     throw new Exception($"Ошибка скрипта read_DP.ps1 (код {proc.ExitCode}): {CleanClixml(stderr)} {stdout}".Trim());
 
-                return ParseOutput(stdout);
+                return MototrboOutputParser.Parse(stdout);
             }
-        }
-
-        private static (string Model, string Serial, List<RadioChannel> Channels) ParseOutput(string rawOutput)
-        {
-            if (string.IsNullOrWhiteSpace(rawOutput))
-                throw new InvalidDataException("Скрипт read_DP.ps1 не вернул данных.");
-
-            string model = "MOTOTRBO";
-            string serial = "Unknown";
-            var channels = new List<RadioChannel>();
-
-            string[] lines = rawOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (string rawLine in lines)
-            {
-                string line = rawLine.Trim();
-
-                if (line.StartsWith("Model:", StringComparison.OrdinalIgnoreCase))
-                {
-                    model = line.Substring("Model:".Length).Trim();
-                }
-                else if (line.StartsWith("Serial:", StringComparison.OrdinalIgnoreCase))
-                {
-                    serial = line.Substring("Serial:".Length).Trim();
-                }
-                else if (line.Contains("|"))
-                {
-                    // Формат строки канала: 1|137,77500| 137,77500 (Номер|TX|RX)
-                    string[] parts = line.Split('|');
-                    if (parts.Length >= 3)
-                    {
-                        string chNum = parts[0].Trim();
-                        string txStr = parts[1].Trim().Replace(',', '.');
-                        string rxStr = parts[2].Trim().Replace(',', '.');
-
-                        if (double.TryParse(txStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double tx) &&
-                            double.TryParse(rxStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double rx))
-                        {
-                            string chName = (parts.Length >= 4 && !string.IsNullOrWhiteSpace(parts[3]))
-                                ? parts[3].Trim()
-                                : $"Канал {chNum}";
-
-                            channels.Add(new RadioChannel
-                            {
-                                ChannelNumber = chNum,
-                                ChannelName = chName,
-                                TxFrequency = Math.Round(tx, 5),
-                                RxFrequency = Math.Round(rx, 5)
-                            });
-                        }
-                    }
-                }
-            }
-
-            if (serial == "Unknown" && channels.Count == 0)
-                throw new FormatException($"Не удалось распознать данные в выводе read_DP.ps1:\n{rawOutput.Trim()}");
-
-            return (model, serial, channels);
         }
 
         private static string CleanClixml(string stderr)

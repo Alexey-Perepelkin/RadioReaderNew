@@ -1,42 +1,37 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO.Ports;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using ReaderRadio.Utils;
 
 namespace ReaderRadio.Devices.IcomF3G
 {
     /// <summary>
     /// Низкоуровневый протокол клонирования ICOM CI-V (кадры FE FE EE EF ... FD)
     /// для чтения и записи памяти EEPROM радиостанций серии IC-F3G / IC-F4G.
+    /// Работает поверх общей утилиты WinApiSerialPort.
     /// </summary>
-    internal class IcomF3GPortProtocol
+    internal class IcomF3GPortProtocol : IDisposable
     {
-        private SerialPort _port;
+        private readonly WinApiSerialPort _port;
         private readonly string _portName;
 
         public IcomF3GPortProtocol(string portName)
         {
             _portName = portName;
+            _port = new WinApiSerialPort(portName);
         }
 
         /// <summary>
-        /// Открывает COM-порт (9600 8-N-1) и подает питание на схему программатора через линии DTR и RTS.
+        /// Открывает COM-порт (9600 8-N-1) и подает питание на программатор ICOM через линии DTR и RTS.
         /// </summary>
         public void Open()
         {
-            _port = new SerialPort(_portName, 9600, Parity.None, 8, StopBits.One)
-            {
-                DtrEnable = true, // Питание программатора (линия DTR)
-                RtsEnable = true, // Питание программатора (линия RTS)
-                ReadTimeout = 1000,
-                WriteTimeout = 500
-            };
-
-            _port.Open();
-            Thread.Sleep(80); // Пауза на стабилизацию питания программатора
-            _port.DiscardInBuffer();
+            _port.Open(baudRate: 9600);
+            // Для программаторов ICOM (OPC-478) питание подается на обе линии: DTR=1 и RTS=1
+            _port.SetControlLines(dtrEnable: true, rtsEnable: true, stabilizeDelayMs: 80);
+            _port.PurgeBuffers();
         }
 
         /// <summary>
@@ -44,18 +39,10 @@ namespace ReaderRadio.Devices.IcomF3G
         /// </summary>
         public void Close()
         {
-            if (_port != null)
-            {
-                if (_port.IsOpen)
-                {
-                    _port.DtrEnable = false;
-                    _port.RtsEnable = false;
-                    _port.Close();
-                }
-                _port.Dispose();
-                _port = null;
-            }
+            _port.Close();
         }
+
+        public void Dispose() => Close();
 
         /// <summary>
         /// Запрашивает у радиостанции её внутренний 4-байтовый код модели (команда 0xE0 -> ответ 0xE1).
@@ -67,17 +54,14 @@ namespace ReaderRadio.Devices.IcomF3G
 
             // Кадр запроса идентификации модели: [Преамбула FE FE] [Кому EE] [От кого EF] [Команда E0] [4 нулевых байта] [Конец FD]
             var cmdE0 = new byte[] { 0xFE, 0xFE, 0xEE, 0xEF, 0xE0, 0x00, 0x00, 0x00, 0x00, 0xFD };
-            _port.Write(cmdE0, 0, cmdE0.Length);
+            _port.Write(cmdE0);
             Thread.Sleep(150);
 
-            int initCount = _port.BytesToRead;
-            if (initCount > 0)
+            byte[] initBytes = _port.Read(256);
+            if (initBytes != null && initBytes.Length > 8)
             {
-                var initBytes = new byte[initCount];
-                _port.Read(initBytes, 0, initCount);
-
                 // Ищем в ответе заголовок ответа станции: EF EE E1 + [4 байта модели]
-                for (int i = 0; i < initBytes.Length - 8; i++)
+                for (int i = 0; i <= initBytes.Length - 8; i++)
                 {
                     if (initBytes[i] == 0xEF && initBytes[i + 1] == 0xEE && initBytes[i + 2] == 0xE1)
                     {
@@ -101,23 +85,25 @@ namespace ReaderRadio.Devices.IcomF3G
         /// </summary>
         public byte[] ReadEepromDump(byte[] modelBytes, out int maxAddr)
         {
+            // Настраиваем короткий таймаут чтения (15 мс между байтами), чтобы быстро вычитывать поток пакетов
+            _port.SetTimeouts(intervalMs: 15, multiplierMs: 1, constantMs: 40);
+
             // Формируем команду чтения: FE FE EE EF E2 + [4 байта модели] + FD
             var cmdE2 = new List<byte> { 0xFE, 0xFE, 0xEE, 0xEF, 0xE2 };
             cmdE2.AddRange(modelBytes);
             cmdE2.Add(0xFD);
-            _port.Write(cmdE2.ToArray(), 0, cmdE2.Count);
+            _port.Write(cmdE2.ToArray());
 
-            // Вычитываем поток байтов от радиостанции, пока не наступит пауза (idle >= 4 циклов по 50 мс)
+            // Вычитываем поток байтов от радиостанции, пока не наступит пауза (idle >= 4 циклов)
             var allBytes = new List<byte>();
             int idle = 0;
 
             while (idle < 4)
             {
-                if (_port.BytesToRead > 0)
+                byte[] chunk = _port.Read(1024);
+                if (chunk != null && chunk.Length > 0)
                 {
-                    var buf = new byte[_port.BytesToRead];
-                    int read = _port.Read(buf, 0, buf.Length);
-                    for (int i = 0; i < read; i++) allBytes.Add(buf[i]);
+                    allBytes.AddRange(chunk);
                     idle = 0;
                 }
                 else
@@ -131,7 +117,14 @@ namespace ReaderRadio.Devices.IcomF3G
             if (allBytes.Count < 100)
                 throw new Exception($"Нет ответа от рации ICOM на порту {_portName}. Проверьте питание и кабель.");
 
-            // Заполняем образ памяти пустыми ячейками (0xFF) и разбираем принятые пакеты 0xE4
+            return AssembleEepromFromPackets(allBytes, out maxAddr);
+        }
+
+        /// <summary>
+        /// Разбирает поток принятых CI-V пакетов (0xE4) и раскладывает данные по адресам EEPROM (4096 байт).
+        /// </summary>
+        private static byte[] AssembleEepromFromPackets(List<byte> allBytes, out int maxAddr)
+        {
             var eeprom = Enumerable.Repeat((byte)0xFF, 4096).ToArray();
             maxAddr = 0;
             var pkt = new List<byte>();
@@ -175,7 +168,6 @@ namespace ReaderRadio.Devices.IcomF3G
 
         /// <summary>
         /// Записывает серийный номер в область приветствия (0x0948) и прошивает рабочую область EEPROM в рацию.
-        /// (Пригодится на следующем этапе, если нужно будет дописывать серийник в пустую рацию).
         /// </summary>
         public void WriteOpeningSerial(byte[] modelBytes, byte[] eeprom, string serial)
         {
@@ -185,17 +177,17 @@ namespace ReaderRadio.Devices.IcomF3G
             eeprom[0x094F] = 0x00;
             eeprom[0x0093] = (byte)(eeprom[0x0093] | 0x20); // Включаем флаг отображения приветствия
 
-            _port.DiscardInBuffer();
+            _port.PurgeBuffers();
             var cmdE0 = new byte[] { 0xFE, 0xFE, 0xEE, 0xEF, 0xE0, 0x00, 0x00, 0x00, 0x00, 0xFD };
-            _port.Write(cmdE0, 0, cmdE0.Length);
+            _port.Write(cmdE0);
             Thread.Sleep(250);
-            _port.DiscardInBuffer();
+            _port.PurgeBuffers();
 
             // Команда 0xE3 — перевод рации в режим приема прошивки
             var cmdE3 = new List<byte> { 0xFE, 0xFE, 0xEE, 0xEF, 0xE3 };
             cmdE3.AddRange(modelBytes);
             cmdE3.Add(0xFD);
-            _port.Write(cmdE3.ToArray(), 0, cmdE3.Count);
+            _port.Write(cmdE3.ToArray());
             Thread.Sleep(225);
 
             // Построчная запись блоков по 16 байт (0x10) с расчетом контрольной суммы ICOM
@@ -218,21 +210,19 @@ namespace ReaderRadio.Devices.IcomF3G
                 frame.AddRange(Encoding.ASCII.GetBytes(sb.ToString()));
                 frame.Add(0xFD);
 
-                _port.Write(frame.ToArray(), 0, frame.Count);
+                _port.Write(frame.ToArray());
                 Thread.Sleep(50);
             }
 
             // Команда 0xE5 ("Icom Inc.") — завершение записи и проверка ответа E6 00
             var cmdE5 = new byte[] { 0xFE, 0xFE, 0xEE, 0xEF, 0xE5, 0x49, 0x63, 0x6F, 0x6D, 0x20, 0x49, 0x6E, 0x63, 0x2E, 0xFD };
-            _port.DiscardInBuffer();
-            _port.Write(cmdE5, 0, cmdE5.Length);
+            _port.PurgeBuffers();
+            _port.Write(cmdE5);
             Thread.Sleep(400);
 
-            int cnt = _port.BytesToRead;
-            if (cnt > 0)
+            byte[] resp = _port.Read(256);
+            if (resp != null && resp.Length >= cmdE5.Length + 4)
             {
-                var resp = new byte[cnt];
-                _port.Read(resp, 0, cnt);
                 for (int i = cmdE5.Length; i <= resp.Length - 4; i++)
                 {
                     if (resp[i] == 0xEF && resp[i + 1] == 0xEE && resp[i + 2] == 0xE6 && resp[i + 3] == 0x00)
