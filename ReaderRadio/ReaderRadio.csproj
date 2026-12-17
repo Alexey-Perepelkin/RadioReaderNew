@@ -115,6 +115,7 @@
     <Compile Include="Devices\IcomF3G\IcomF3GReader.cs" />
     <Compile Include="Devices\IRadioReader.cs" />
     <Compile Include="Devices\MotorolaGp\Gp340PortProtocol.cs" />
+    <Compile Include="Devices\MotorolaGp\MotorolaGpMemoryParser.cs" />
     <Compile Include="Devices\MotorolaGp\MotorolaGpReader.cs" />
     <Compile Include="Devices\Mototrbo\MototrboCore.cs" />
     <Compile Include="Devices\Mototrbo\MototrboPortProtocol.cs" />
@@ -147,9 +148,11 @@
     <Compile Include="Services\FrequencyCheckService.cs" />
     <Compile Include="Services\RadioReadAndSaveService.cs" />
     <Compile Include="Services\SettingsService.cs" />
+    <Compile Include="Utils\ByteParserUtils.cs" />
     <Compile Include="Utils\ComPortFinder.cs" />
     <Compile Include="Utils\JsonFormatter.cs" />
     <Compile Include="Utils\JsonHelper.cs" />
+    <Compile Include="Utils\WinApiSerialPort.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
