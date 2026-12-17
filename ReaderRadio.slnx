@@ -1,0 +1,9 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="ReaderRadio/ReaderRadio.csproj" Id="f23c949d-dbde-40cf-bb81-b362b00257f5">
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+</Solution>
