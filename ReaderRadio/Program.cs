@@ -2,7 +2,8 @@
 using ReaderRadio.Data;
 using ReaderRadio.Devices;
 using ReaderRadio.Services;
-using ReaderRadio.Utils;
+using ReaderRadio.UI.Console;
+using ReaderRadio.UI.Console.Interfaces;
 
 namespace ReaderRadio
 {
@@ -10,21 +11,30 @@ namespace ReaderRadio
     {
         static void Main(string[] args)
         {
-            Console.Title = "ReaderRadio — Учет и чтение радиостанций";
-
-            // 1. Загружаем настройки и инициализируем базу данных SQLite
+            // 1. Загружаем настройки и локализацию (Language: "ru" или "en")
             var settings = new SettingsService();
-            string dbPath = settings.Get("DatabasePath", "Data\\readerradio.db");
+            var loc = new LocalizationService(settings);
+            Console.Title = loc.T("AppTitle");
 
+            // 2. Инициализируем базу данных и сервисы
+            string dbPath = settings.Get("DatabasePath", "Data\\ReaderRadio.sqlite");
             var dbContext = new DatabaseContext(dbPath);
             dbContext.Initialize();
 
-            // 2. Автоматически загружаем все драйверы радиостанций из сборки
             var readers = RadioReaderRegistry.DiscoverAll();
             var readService = new RadioReadAndSaveService(dbContext, readers);
+            var dbInspector = new DatabaseInspectorService($"Data Source={dbPath};Version=3;");
 
-            // 3. Запускаем интерактивный цикл (метод называется RunInteractiveLoop)
-            ConsoleRadioWorkflow.RunInteractiveLoop(readService, readers);
+            // 3. Регистрируем модули с единым сервисом локализации
+            var modules = new IConsoleMenuModule[]
+            {
+                new RadioPortWorkflow(readService, readers, loc),
+                new DatabaseConsoleWorkflow(dbInspector, loc)
+            };
+
+            // 4. Запускаем главное меню
+            var mainMenu = new MainConsoleMenu(modules, loc);
+            mainMenu.Run();
         }
     }
 }

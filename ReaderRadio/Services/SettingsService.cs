@@ -111,6 +111,8 @@ namespace ReaderRadio.Services
             _values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "DatabasePath", @"Data\ReaderRadio.sqlite" },
+                { "_TableLanguage_Hint", "Варианты: ru / en" },
+                { "TableLanguage", "ru" },
                 { "RailwayName", "Горьковская железная дорога" },
                 { "ContractNumber", "№ 123/2026" },
                 { "ContractDate", "01.01.2026" },
