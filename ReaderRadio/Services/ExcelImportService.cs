@@ -1,220 +1,250 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Data.OleDb;
 using System.Data.SQLite;
-using System.IO;
+using System.Globalization;
 using System.Linq;
 
 namespace ReaderRadio.Services
 {
+    /// <summary>
+    /// Метаданные редактируемого столбца целевой таблицы SQLite.
+    /// </summary>
     public class TargetColumnInfo
     {
         public string Name { get; set; }
         public string Type { get; set; }
-        public bool IsPrimaryKey { get; set; }
+        public bool IsNotNull { get; set; }
+        public string ReferencedTable { get; set; } // Имя связанного справочника (если задан Foreign Key)
     }
 
+    /// <summary>
+    /// Итоговая статистика выполненного импорта.
+    /// </summary>
     public class ImportSummary
     {
         public int ImportedCount { get; set; }
         public int SkippedDuplicatesCount { get; set; }
+        public int SkippedMissingRefCount { get; set; }
+        public HashSet<string> MissingReferences { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Сервис построчного переноса данных из Excel и Access в SQLite
+    /// с проверкой дубликатов, автоматическим ID и подстановкой ID из связанных справочников.
+    /// </summary>
     public class ExcelImportService
     {
-        private readonly string _sqliteConnectionString;
+        private readonly string _sqliteConnStr;
+        private readonly OleDbSourceReader _sourceReader = new OleDbSourceReader();
 
-        public ExcelImportService(string sqliteConnectionString)
+        // По каким текстовым полям искать запись в каждом справочнике
+        private static readonly Dictionary<string, string[]> LookupCols = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            _sqliteConnectionString = sqliteConnectionString ?? throw new ArgumentNullException(nameof(sqliteConnectionString));
-        }
+            ["Enterprises"] = new[] { "ShortName", "FullName" },
+            ["Employees"] = new[] { "FullName", "BadgeNumber" },
+            ["Radios"] = new[] { "SerialNumber", "InventoryNumber" },
+            ["Invoices"] = new[] { "InvoiceNumber" }
+        };
 
-        private static bool IsAccessFile(string filePath)
+        // Простые справочники из одного поля Name, куда можно безопасно автодобавлять новые записи
+        private static readonly HashSet<string> AutoCreatable = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            string ext = Path.GetExtension(filePath);
-            return string.Equals(ext, ".accdb", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(ext, ".mdb", StringComparison.OrdinalIgnoreCase);
-        }
+            "Services", "Departments", "Stations", "Positions", "RadioModels", "Assemblies"
+        };
 
-        private static string BuildSourceConnectionString(string filePath)
-        {
-            string ext = Path.GetExtension(filePath)?.ToLowerInvariant();
-            switch (ext)
-            {
-                case ".accdb":
-                case ".mdb":
-                    return $"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=\"{filePath}\";Persist Security Info=False;";
-                case ".xlsm":
-                    return $"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=\"{filePath}\";Extended Properties=\"Excel 12.0 Macro;HDR=YES;IMEX=1\";";
-                case ".xlsb":
-                    return $"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=\"{filePath}\";Extended Properties=\"Excel 12.0;HDR=YES;IMEX=1\";";
-                case ".xls":
-                    return $"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=\"{filePath}\";Extended Properties=\"Excel 8.0;HDR=YES;IMEX=1\";";
-                default:
-                    return $"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=\"{filePath}\";Extended Properties=\"Excel 12.0 Xml;HDR=YES;IMEX=1\";";
-            }
-        }
+        public ExcelImportService(string sqliteConnectionString) =>
+            _sqliteConnStr = sqliteConnectionString ?? throw new ArgumentNullException(nameof(sqliteConnectionString));
 
-        public List<string> GetSourceTablesOrSheets(string filePath)
-        {
-            var items = new List<string>();
-            bool isAccess = IsAccessFile(filePath);
-
-            using (var conn = new OleDbConnection(BuildSourceConnectionString(filePath)))
-            {
-                conn.Open();
-                object[] restrictions = isAccess ? new object[] { null, null, null, "TABLE" } : null;
-                DataTable schema = conn.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, restrictions);
-
-                if (schema != null)
-                {
-                    foreach (DataRow row in schema.Rows)
-                    {
-                        string name = row["TABLE_NAME"].ToString().Trim('\'');
-                        if (isAccess) items.Add(name);
-                        else if (name.EndsWith("$")) items.Add(name);
-                    }
-                }
-            }
-            return items;
-        }
-
-        public List<string> GetSourceColumns(string filePath, string sourceName)
-        {
-            var columns = new List<string>();
-            using (var conn = new OleDbConnection(BuildSourceConnectionString(filePath)))
-            {
-                conn.Open();
-                using (var cmd = new OleDbCommand($"SELECT TOP 1 * FROM [{sourceName}]", conn))
-                using (var reader = cmd.ExecuteReader(CommandBehavior.SchemaOnly))
-                {
-                    for (int i = 0; i < reader.FieldCount; i++)
-                        columns.Add(reader.GetName(i));
-                }
-            }
-            return columns;
-        }
+        public List<string> GetSourceTablesOrSheets(string path) => _sourceReader.GetTablesOrSheets(path);
+        public List<string> GetSourceColumns(string path, string source) => _sourceReader.GetColumns(path, source);
 
         /// <summary>
-        /// Возвращает только редактируемые столбцы таблицы SQLite (автоинкрементный Primary Key исключается).
+        /// Возвращает список столбцов таблицы SQLite (кроме автоинкрементного Id) и их связи со справочниками.
         /// </summary>
-        public List<TargetColumnInfo> GetEditableTargetColumns(string tableName)
+        public List<TargetColumnInfo> GetEditableTargetColumns(string table)
         {
-            var result = new List<TargetColumnInfo>();
-            using (var conn = new SQLiteConnection(_sqliteConnectionString))
+            var list = new List<TargetColumnInfo>();
+            string safe = table.Replace("]", "]]");
+
+            using (var conn = new SQLiteConnection(_sqliteConnStr))
             {
                 conn.Open();
-                using (var cmd = new SQLiteCommand($"PRAGMA table_info([{tableName.Replace("]", "]]")}]);", conn))
+
+                // 1. Получаем карту внешних ключей таблицы: [колонка] -> [связанный_справочник]
+                var fks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                using (var cmd = new SQLiteCommand($"PRAGMA foreign_key_list([{safe}]);", conn))
+                using (var r = cmd.ExecuteReader())
+                    while (r.Read()) fks[r["from"].ToString()] = r["table"].ToString();
+
+                // 2. Считываем описание колонок, пропуская Primary Key (Id генерируется автоматически)
+                using (var cmd = new SQLiteCommand($"PRAGMA table_info([{safe}]);", conn))
                 using (var r = cmd.ExecuteReader())
                 {
                     while (r.Read())
                     {
-                        bool isPk = Convert.ToInt32(r["pk"]) > 0;
-                        if (isPk) continue; // ID всегда формируется автоматически базой данных
+                        if (Convert.ToInt32(r["pk"]) > 0) continue;
 
-                        result.Add(new TargetColumnInfo
+                        string name = r["name"].ToString();
+                        fks.TryGetValue(name, out string refTable);
+                        list.Add(new TargetColumnInfo
                         {
-                            Name = r["name"].ToString(),
+                            Name = name,
                             Type = r["type"].ToString(),
-                            IsPrimaryKey = false
+                            IsNotNull = Convert.ToInt32(r["notnull"]) > 0,
+                            ReferencedTable = refTable
                         });
                     }
                 }
             }
-            return result;
+            return list;
         }
 
         /// <summary>
-        /// Построчно переносит данные в SQLite, пропуская дубликаты.
-        /// Если указан uniqueKeyColumn — проверяет уникальность по нему; иначе — по всей совокупности сопоставленных полей.
+        /// Выполняет построчный перенос данных в SQLite внутри одной транзакции.
         /// </summary>
-        public ImportSummary ImportRows(
-            string filePath,
-            string sourceName,
-            string tableName,
-            Dictionary<string, string> dbToSourceMapping,
-            string uniqueKeyColumn = null)
+        public ImportSummary ImportRows(string path, string source, string table, Dictionary<string, string> map, string uniqueCol = null, bool autoCreate = true)
         {
             var summary = new ImportSummary();
-            if (dbToSourceMapping == null || dbToSourceMapping.Count == 0)
-                return summary;
+            if (map == null || map.Count == 0) return summary;
 
-            var dbColumns = dbToSourceMapping.Keys.ToList();
-            string safeTable = tableName.Replace("]", "]]");
+            var meta = GetEditableTargetColumns(table).ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
+            var cols = map.Keys.ToList();
 
-            // Определяем, по каким столбцам искать дубликаты в БД
-            var checkColumns = !string.IsNullOrWhiteSpace(uniqueKeyColumn) && dbColumns.Contains(uniqueKeyColumn)
-                ? new List<string> { uniqueKeyColumn }
-                : dbColumns;
+            // Определяем набор полей для проверки дубликатов (ключевое поле или вся строка целиком)
+            var chkCols = !string.IsNullOrWhiteSpace(uniqueCol) && cols.Contains(uniqueCol) ? new List<string> { uniqueCol } : cols;
+            string safe = table.Replace("]", "]]");
 
-            string whereClause = string.Join(" AND ", checkColumns.Select((c, i) =>
-                $"([{c.Replace("]", "]]")}] IS @chk{i} OR LOWER(TRIM(CAST([{c.Replace("]", "]]")}] AS TEXT))) = LOWER(TRIM(CAST(@chk{i} AS TEXT))))"));
-            string checkSql = $"SELECT 1 FROM [{safeTable}] WHERE {whereClause} LIMIT 1;";
+            // SQL-запрос проверки существования дубликата без учета регистра и лишних пробелов
+            string where = string.Join(" AND ", chkCols.Select((c, i) =>
+                $"([{c.Replace("]", "]]")}] IS @c{i} OR LOWER(TRIM(CAST([{c.Replace("]", "]]")}] AS TEXT))) = LOWER(TRIM(CAST(@c{i} AS TEXT))))"));
+            string checkSql = $"SELECT 1 FROM [{safe}] WHERE {where} LIMIT 1;";
 
-            string colsSql = string.Join(", ", dbColumns.Select(c => $"[{c.Replace("]", "]]")}]"));
-            string paramsSql = string.Join(", ", dbColumns.Select((_, i) => $"@p{i}"));
-            string insertSql = $"INSERT INTO [{safeTable}] ({colsSql}) VALUES ({paramsSql});";
+            // SQL-запрос вставки новой записи (поле Id не указывается — заполняется базой автоматически)
+            string insertSql = $"INSERT INTO [{safe}] ({string.Join(", ", cols.Select(c => $"[{c.Replace("]", "]]")}]"))}) VALUES ({string.Join(", ", cols.Select((_, i) => $"@p{i}"))});";
 
-            using (var sourceConn = new OleDbConnection(BuildSourceConnectionString(filePath)))
-            using (var sqliteConn = new SQLiteConnection(_sqliteConnectionString))
+            // Кэш найденных ID справочников на время текущей загрузки
+            var cache = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+
+            using (var srcConn = new OleDbConnection(OleDbSourceReader.GetConnectionString(path)))
+            using (var dbConn = new SQLiteConnection(_sqliteConnStr))
             {
-                sourceConn.Open();
-                sqliteConn.Open();
+                srcConn.Open();
+                dbConn.Open();
 
-                using (var sourceCmd = new OleDbCommand($"SELECT * FROM [{sourceName}]", sourceConn))
-                using (var reader = sourceCmd.ExecuteReader())
-                using (var tx = sqliteConn.BeginTransaction())
-                using (var checkCmd = new SQLiteCommand(checkSql, sqliteConn, tx))
-                using (var insertCmd = new SQLiteCommand(insertSql, sqliteConn, tx))
+                // Включаем контроль целостности внешних ключей SQLite
+                using (var pragma = new SQLiteCommand("PRAGMA foreign_keys = ON;", dbConn)) pragma.ExecuteNonQuery();
+
+                using (var srcCmd = new OleDbCommand($"SELECT * FROM [{source}]", srcConn))
+                using (var r = srcCmd.ExecuteReader())
+                using (var tx = dbConn.BeginTransaction())
+                using (var chkCmd = new SQLiteCommand(checkSql, dbConn, tx))
+                using (var insCmd = new SQLiteCommand(insertSql, dbConn, tx))
                 {
-                    while (reader.Read())
+                    while (r.Read())
                     {
-                        var rowValues = new Dictionary<string, object>();
-                        bool isRowCompletelyEmpty = true;
+                        var row = new Dictionary<string, object>();
+                        bool empty = true, missingRef = false;
 
-                        foreach (var dbCol in dbColumns)
+                        foreach (var col in cols)
                         {
-                            string srcCol = dbToSourceMapping[dbCol];
-                            object rawVal = reader[srcCol];
-                            object cleanVal = (rawVal == null || rawVal == DBNull.Value)
-                                ? (object)DBNull.Value
-                                : rawVal.ToString().Trim();
+                            string txt = r[map[col]] == DBNull.Value ? null : r[map[col]]?.ToString().Trim();
+                            if (!string.IsNullOrWhiteSpace(txt)) empty = false;
 
-                            if (cleanVal != DBNull.Value && !string.IsNullOrWhiteSpace(cleanVal.ToString()))
-                                isRowCompletelyEmpty = false;
-
-                            rowValues[dbCol] = cleanVal;
+                            // Если поле ссылается на справочник — находим или создаем соответствующий Id
+                            if (meta.TryGetValue(col, out var m) && !string.IsNullOrEmpty(m.ReferencedTable))
+                            {
+                                if (string.IsNullOrWhiteSpace(txt))
+                                {
+                                    if (m.IsNotNull) { missingRef = true; summary.MissingReferences.Add($"{m.ReferencedTable}: <пусто>"); break; }
+                                    row[col] = DBNull.Value;
+                                }
+                                else
+                                {
+                                    long? id = ResolveId(dbConn, tx, m.ReferencedTable, txt, autoCreate, cache);
+                                    if (!id.HasValue) { missingRef = true; summary.MissingReferences.Add($"{m.ReferencedTable}: '{txt}'"); break; }
+                                    row[col] = id.Value;
+                                }
+                            }
+                            else
+                            {
+                                row[col] = ConvertVal(txt, m?.Type);
+                            }
                         }
 
-                        if (isRowCompletelyEmpty)
-                            continue;
+                        // Пропускаем пустые строки и строки с ненайденными обязательными ссылками
+                        if (empty) continue;
+                        if (missingRef) { summary.SkippedMissingRefCount++; continue; }
 
-                        // 1. Проверяем, нет ли такой записи уже в таблице (учитывая и уже добавленные в этой транзакции)
-                        checkCmd.Parameters.Clear();
-                        for (int i = 0; i < checkColumns.Count; i++)
-                            checkCmd.Parameters.AddWithValue($"@chk{i}", rowValues[checkColumns[i]]);
+                        // Проверяем, нет ли уже такой записи в таблице
+                        chkCmd.Parameters.Clear();
+                        for (int i = 0; i < chkCols.Count; i++) chkCmd.Parameters.AddWithValue($"@c{i}", row[chkCols[i]]);
+                        if (chkCmd.ExecuteScalar() != null) { summary.SkippedDuplicatesCount++; continue; }
 
-                        if (checkCmd.ExecuteScalar() != null)
-                        {
-                            summary.SkippedDuplicatesCount++;
-                            continue;
-                        }
-
-                        // 2. Вставляем новую уникальную запись (ID создастся автоматически в SQLite)
-                        insertCmd.Parameters.Clear();
-                        for (int i = 0; i < dbColumns.Count; i++)
-                            insertCmd.Parameters.AddWithValue($"@p{i}", rowValues[dbColumns[i]]);
-
-                        insertCmd.ExecuteNonQuery();
+                        // Добавляем уникальную запись в таблицу
+                        insCmd.Parameters.Clear();
+                        for (int i = 0; i < cols.Count; i++) insCmd.Parameters.AddWithValue($"@p{i}", row[cols[i]]);
+                        insCmd.ExecuteNonQuery();
                         summary.ImportedCount++;
                     }
 
+                    // Фиксируем транзакцию
                     tx.Commit();
                 }
             }
-
             return summary;
+        }
+
+        /// <summary>
+        /// Ищет Id записи в связанном справочнике по числу или тексту и при разрешении создает новую запись.
+        /// </summary>
+        private static long? ResolveId(SQLiteConnection conn, SQLiteTransaction tx, string refTable, string txt, bool autoCreate, Dictionary<string, long> cache)
+        {
+            string key = $"{refTable}|{txt}";
+            if (cache.TryGetValue(key, out long cached)) return cached;
+            string safe = refTable.Replace("]", "]]");
+            // 1. Если в ячейке передан готовый числовой Id — проверяем его наличие в справочнике
+            if (long.TryParse(txt, out long numId))
+            {
+                using (var cmd = new SQLiteCommand($"SELECT Id FROM [{safe}] WHERE Id = @id LIMIT 1;", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@id", numId);
+                    if (cmd.ExecuteScalar() != null) return cache[key] = numId;
+                }
+            }
+            // 2. Ищем совпадение по текстовым колонкам справочника (ShortName, FullName, Name и т.д.)
+            foreach (var col in LookupCols.TryGetValue(refTable, out var c) ? c : new[] { "Name" })
+            {
+                using (var cmd = new SQLiteCommand($"SELECT Id FROM [{safe}] WHERE LOWER(TRIM([{col}])) = LOWER(TRIM(@v)) LIMIT 1;", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@v", txt);
+                    var res = cmd.ExecuteScalar();
+                    if (res != null && res != DBNull.Value) return cache[key] = Convert.ToInt64(res);
+                }
+            }
+            // 3. Если запись не найдена и справочник поддерживает автосоздание — добавляем ее
+            if (autoCreate && AutoCreatable.Contains(refTable))
+            {
+                using (var cmd = new SQLiteCommand($"INSERT INTO [{safe}] ([Name]) VALUES (@v); SELECT last_insert_rowid();", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@v", txt);
+                    return cache[key] = Convert.ToInt64(cmd.ExecuteScalar());
+                }
+            }
+            return null;
+        }
+        /// 
+        /// Приводит текстовое значение из Excel к нужному типу SQLite (REAL, INTEGER или TEXT).
+        /// 
+        private static object ConvertVal(string txt, string type)
+        {
+            if (string.IsNullOrWhiteSpace(txt)) return DBNull.Value;
+            string t = type?.ToUpperInvariant() ?? "";
+            if (t.Contains("REAL") && double.TryParse(txt.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out double d))
+                return d;
+            if (t.Contains("INT") && long.TryParse(txt, out long l))
+                return l;
+            return txt;
         }
     }
 }

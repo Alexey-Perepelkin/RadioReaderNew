@@ -7,10 +7,13 @@ using ReaderRadio.UI.Console.Interfaces;
 
 namespace ReaderRadio.UI.Console
 {
+    /// <summary>
+    /// Компактный консольный мастер пошагового импорта из Excel и Access в SQLite.
+    /// </summary>
     public class ExcelImportWorkflow : IConsoleMenuModule
     {
         private readonly DatabaseInspectorService _dbInspector;
-        private readonly ExcelImportService _excelImporter;
+        private readonly ExcelImportService _importer;
         private readonly LocalizationService _loc;
 
         public char HotKey => '3';
@@ -18,13 +21,10 @@ namespace ReaderRadio.UI.Console
             ? "Импорт данных из Excel / Access в таблицу БД"
             : "Import data from Excel / Access to DB table";
 
-        public ExcelImportWorkflow(
-            DatabaseInspectorService dbInspector,
-            ExcelImportService excelImporter,
-            LocalizationService loc)
+        public ExcelImportWorkflow(DatabaseInspectorService dbInspector, ExcelImportService importer, LocalizationService loc)
         {
             _dbInspector = dbInspector ?? throw new ArgumentNullException(nameof(dbInspector));
-            _excelImporter = excelImporter ?? throw new ArgumentNullException(nameof(excelImporter));
+            _importer = importer ?? throw new ArgumentNullException(nameof(importer));
             _loc = loc ?? throw new ArgumentNullException(nameof(loc));
         }
 
@@ -32,129 +32,149 @@ namespace ReaderRadio.UI.Console
         {
             bool ru = _loc.IsRussian;
             System.Console.Clear();
-            System.Console.WriteLine(ru
-                ? "=== ИМПОРТ ИЗ EXCEL / ACCESS В БАЗУ ДАННЫХ ==="
-                : "=== EXCEL / ACCESS TO DATABASE IMPORT ===");
+            System.Console.WriteLine(ru ? "=== ИМПОРТ ИЗ EXCEL / ACCESS В БАЗУ ДАННЫХ ===" : "=== EXCEL / ACCESS TO DB IMPORT ===");
 
-            // ШАГ 1. Выбор целевой таблицы
-            var tables = _dbInspector.PrintAllTablesList(ru);
-            System.Console.Write(ru
-                ? "\n[Шаг 1/4] Выберите номер таблицы для импорта (0 — отмена): "
-                : "\n[Step 1/4] Select target table number (0 — cancel): ");
+            // 1. Выбираем целевую таблицу БД
+            string targetTable = SelectTargetTable(ru);
+            if (targetTable == null) return;
 
-            if (!int.TryParse(System.Console.ReadLine(), out int tableIdx) || tableIdx < 1 || tableIdx > tables.Count)
-                return;
-
-            string targetTable = tables[tableIdx - 1].Name;
-
-            // ШАГ 2. Указание файла и листа/таблицы источника
-            System.Console.Write(ru
-                ? "\n[Шаг 2/4] Введите путь к файлу (.xlsx, .xlsm, .xlsb, .xls, .accdb, .mdb): "
-                : "\n[Step 2/4] Enter file path (.xlsx, .xlsm, .xlsb, .xls, .accdb, .mdb): ");
-
+            // 2. Указываем файл и выбираем лист / таблицу источника
+            System.Console.Write(ru ? "\n[2/4] Путь к файлу (.xlsx, .xlsm, .xlsb, .xls, .accdb, .mdb): " : "\n[2/4] File path: ");
             string filePath = System.Console.ReadLine()?.Trim().Trim('"');
             if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             {
-                System.Console.WriteLine(ru ? "Файл не найден. Нажмите любую клавишу..." : "File not found. Press any key...");
-                System.Console.ReadKey(true);
+                Pause(ru ? "Файл не найден." : "File not found.", ru);
                 return;
             }
 
             try
             {
-                var sources = _excelImporter.GetSourceTablesOrSheets(filePath);
-                if (sources.Count == 0)
-                {
-                    System.Console.WriteLine(ru ? "В файле нет листов или таблиц. Нажмите клавишу..." : "No sheets or tables found. Press any key...");
-                    System.Console.ReadKey(true);
-                    return;
-                }
+                string sourceName = SelectSourceSheet(filePath, ru);
+                if (sourceName == null) return;
 
-                string selectedSource = sources[0];
-                if (sources.Count > 1)
-                {
-                    System.Console.WriteLine(ru ? "\nДоступные листы / таблицы источника:" : "\nAvailable source sheets / tables:");
-                    for (int i = 0; i < sources.Count; i++)
-                        System.Console.WriteLine($"  [{i + 1}] {sources[i].TrimEnd('$')}");
-
-                    System.Console.Write(ru ? "Выберите номер источника: " : "Select source number: ");
-                    if (int.TryParse(System.Console.ReadLine(), out int sIdx) && sIdx >= 1 && sIdx <= sources.Count)
-                        selectedSource = sources[sIdx - 1];
-                }
-
-                // ШАГ 3. Сопоставление столбцов (ID исключен, формируется в БД автоматически)
-                var sourceCols = _excelImporter.GetSourceColumns(filePath, selectedSource);
-                var dbCols = _excelImporter.GetEditableTargetColumns(targetTable);
-
-                System.Console.WriteLine(ru
-                    ? "\n[Шаг 3/4] Столбцы в исходном файле:"
-                    : "\n[Step 3/4] Columns in source file:");
-                for (int i = 0; i < sourceCols.Count; i++)
-                    System.Console.WriteLine($"  [{i + 1}] {sourceCols[i]}");
-
-                System.Console.WriteLine(ru
-                    ? "\nУкажите номер столбца источника для каждого поля таблицы (ID присвоится автоматически; 0 или Enter — пропустить):"
-                    : "\nEnter source column number for each DB field (ID is auto-generated; 0 or Enter — skip):");
-
-                var mapping = new Dictionary<string, string>();
-                foreach (var dbCol in dbCols)
-                {
-                    string colTitle = DatabaseInspectorService.GetColumnTitle(dbCol.Name, ru);
-                    System.Console.Write($"  {colTitle} ({dbCol.Name}) <- №: ");
-                    string colInput = System.Console.ReadLine()?.Trim();
-
-                    if (int.TryParse(colInput, out int srcIdx) && srcIdx >= 1 && srcIdx <= sourceCols.Count)
-                        mapping[dbCol.Name] = sourceCols[srcIdx - 1];
-                }
-
+                // 3. Сопоставляем столбцы (авто-Id скрыт, связи со справочниками подсвечиваются)
+                var mapping = BuildColumnMapping(filePath, sourceName, targetTable, ru, out bool hasRefs);
                 if (mapping.Count == 0)
                 {
-                    System.Console.WriteLine(ru ? "\nНи один столбец не выбран. Импорт отменён." : "\nNo columns mapped. Cancelled.");
-                    System.Console.ReadKey(true);
+                    Pause(ru ? "Ни один столбец не выбран." : "No columns mapped.", ru);
                     return;
                 }
 
-                // Выбор ключевого поля для проверки дубликатов
-                string uniqueKeyCol = null;
-                var mappedKeys = mapping.Keys.ToList();
-                if (mappedKeys.Count > 1)
+                // Спрашиваем режим для пустых справочников и ключевое поле для поиска дублей
+                bool autoCreateRefs = !hasRefs || AskYesNo(ru
+                    ? "\nАвтоматически добавлять новые записи в простые справочники? (Y/N): "
+                    : "\nAuto-create missing entries in simple dictionaries? (Y/N): ", defaultYes: true);
+
+                string uniqueCol = SelectUniqueColumn(mapping.Keys.ToList(), ru);
+
+                // 4. Подтверждение и перенос строк
+                if (!AskYesNo(ru ? "\n[4/4] Начать импорт? (Y/N): " : "\n[4/4] Start import? (Y/N): ", defaultYes: false))
+                    return;
+
+                var res = _importer.ImportRows(filePath, sourceName, targetTable, mapping, uniqueCol, autoCreateRefs);
+
+                System.Console.WriteLine(ru
+                    ? $"\n[ГОТОВО] Добавлено: {res.ImportedCount} | Дублей пропущено: {res.SkippedDuplicatesCount} | Не найдено в справочниках: {res.SkippedMissingRefCount}."
+                    : $"\n[DONE] Imported: {res.ImportedCount} | Duplicates skipped: {res.SkippedDuplicatesCount} | Missing refs: {res.SkippedMissingRefCount}.");
+
+                if (res.MissingReferences.Count > 0)
                 {
-                    System.Console.WriteLine(ru
-                        ? "\nВыберите поле для проверки дубликатов (0 или Enter — проверять совпадение всей строки):"
-                        : "\nSelect key field to check duplicates (0 or Enter — check full row match):");
-
-                    for (int i = 0; i < mappedKeys.Count; i++)
-                    {
-                        string title = DatabaseInspectorService.GetColumnTitle(mappedKeys[i], ru);
-                        System.Console.WriteLine($"  [{i + 1}] {title} ({mappedKeys[i]})");
-                    }
-
-                    System.Console.Write(ru ? "Номер ключевого поля: " : "Key field number: ");
-                    if (int.TryParse(System.Console.ReadLine(), out int keyIdx) && keyIdx >= 1 && keyIdx <= mappedKeys.Count)
-                        uniqueKeyCol = mappedKeys[keyIdx - 1];
+                    System.Console.WriteLine(ru ? "\nНе найдены в справочниках (заполните их сначала):" : "\nMissing in dictionaries:");
+                    foreach (var miss in res.MissingReferences.Take(10))
+                        System.Console.WriteLine($"  - {miss}");
                 }
-
-                // ШАГ 4. Подтверждение и перенос строк
-                System.Console.WriteLine(ru
-                    ? $"\n[Шаг 4/4] Готово к переносу в таблицу '{targetTable}' (полей: {mapping.Count})."
-                    : $"\n[Step 4/4] Ready to import into '{targetTable}' (fields: {mapping.Count}).");
-                System.Console.Write(ru ? "Начать импорт? (Y — да / N — отмена): " : "Start import? (Y / N): ");
-
-                string confirm = System.Console.ReadLine()?.Trim();
-                if (!string.Equals(confirm, "Y", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(confirm, "Н", StringComparison.OrdinalIgnoreCase))
-                    return;
-
-                var summary = _excelImporter.ImportRows(filePath, selectedSource, targetTable, mapping, uniqueKeyCol);
-                System.Console.WriteLine(ru
-                    ? $"\n[ГОТОВО] Добавлено новых строк: {summary.ImportedCount} | Пропущено дубликатов: {summary.SkippedDuplicatesCount}."
-                    : $"\n[DONE] New rows imported: {summary.ImportedCount} | Duplicates skipped: {summary.SkippedDuplicatesCount}.");
             }
             catch (Exception ex)
             {
-                System.Console.WriteLine($"\n[ОШИБКА ИМПОРТА]: {ex.Message}");
+                System.Console.WriteLine($"\n[ОШИБКА]: {ex.Message}");
             }
 
+            Pause(string.Empty, ru);
+        }
+
+        // --- Вспомогательные методы шагов ---
+
+        private string SelectTargetTable(bool ru)
+        {
+            var tables = _dbInspector.PrintAllTablesList(ru);
+            System.Console.Write(ru ? "\n[1/4] Номер целевой таблицы (0 — отмена): " : "\n[1/4] Target table number (0 — cancel): ");
+            return int.TryParse(System.Console.ReadLine(), out int idx) && idx >= 1 && idx <= tables.Count
+                ? tables[idx - 1].Name : null;
+        }
+
+        private string SelectSourceSheet(string filePath, bool ru)
+        {
+            var sources = _importer.GetSourceTablesOrSheets(filePath);
+            if (sources.Count == 0) { Pause(ru ? "Листы или таблицы не найдены." : "No sheets/tables found.", ru); return null; }
+            if (sources.Count == 1) return sources[0];
+
+            System.Console.WriteLine(ru ? "\nДоступные листы / таблицы:" : "\nAvailable sheets / tables:");
+            for (int i = 0; i < sources.Count; i++)
+                System.Console.WriteLine($"  [{i + 1}] {sources[i].TrimEnd('$')}");
+
+            System.Console.Write(ru ? "Выберите номер: " : "Select number: ");
+            return int.TryParse(System.Console.ReadLine(), out int idx) && idx >= 1 && idx <= sources.Count
+                ? sources[idx - 1] : sources[0];
+        }
+
+        private Dictionary<string, string> BuildColumnMapping(string filePath, string sourceName, string targetTable, bool ru, out bool hasRefs)
+        {
+            var srcCols = _importer.GetSourceColumns(filePath, sourceName);
+            var dbCols = _importer.GetEditableTargetColumns(targetTable);
+            hasRefs = false;
+
+            System.Console.WriteLine(ru ? "\n[3/4] Столбцы файла:" : "\n[3/4] File columns:");
+            for (int i = 0; i < srcCols.Count; i++)
+                System.Console.WriteLine($"  [{i + 1}] {srcCols[i]}");
+
+            System.Console.WriteLine(ru
+                ? "\nУкажите № столбца источника (ID создастся автоматически; Enter — пропустить):"
+                : "\nEnter source column № (ID is auto-generated; Enter — skip):");
+
+            var map = new Dictionary<string, string>();
+            foreach (var col in dbCols)
+            {
+                string title = DatabaseInspectorService.GetColumnTitle(col.Name, ru);
+                string req = col.IsNotNull ? "*" : "";
+                string refHint = !string.IsNullOrEmpty(col.ReferencedTable) ? $" [-> {col.ReferencedTable}]" : "";
+
+                System.Console.Write($"  {title}{req} ({col.Name}){refHint} <- №: ");
+                if (int.TryParse(System.Console.ReadLine(), out int idx) && idx >= 1 && idx <= srcCols.Count)
+                {
+                    map[col.Name] = srcCols[idx - 1];
+                    if (!string.IsNullOrEmpty(col.ReferencedTable)) hasRefs = true;
+                }
+            }
+            return map;
+        }
+
+        private static string SelectUniqueColumn(List<string> mappedCols, bool ru)
+        {
+            if (mappedCols.Count <= 1) return null;
+
+            System.Console.WriteLine(ru
+                ? "\nПоле для проверки дубликатов (Enter — проверять всю строку):"
+                : "\nKey field for duplicate check (Enter — full row):");
+
+            for (int i = 0; i < mappedCols.Count; i++)
+                System.Console.WriteLine($"  [{i + 1}] {DatabaseInspectorService.GetColumnTitle(mappedCols[i], ru)} ({mappedCols[i]})");
+
+            System.Console.Write(ru ? "Номер поля: " : "Field number: ");
+            return int.TryParse(System.Console.ReadLine(), out int idx) && idx >= 1 && idx <= mappedCols.Count
+                ? mappedCols[idx - 1] : null;
+        }
+
+        private static bool AskYesNo(string prompt, bool defaultYes)
+        {
+            System.Console.Write(prompt);
+            string ans = System.Console.ReadLine()?.Trim();
+            if (string.IsNullOrEmpty(ans)) return defaultYes;
+            return ans.Equals("Y", StringComparison.OrdinalIgnoreCase) || ans.Equals("Н", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void Pause(string msg, bool ru)
+        {
+            if (!string.IsNullOrEmpty(msg)) System.Console.WriteLine($"\n{msg}");
             System.Console.WriteLine(ru ? "Нажмите любую клавишу для возврата в меню..." : "Press any key to return...");
             System.Console.ReadKey(true);
         }
