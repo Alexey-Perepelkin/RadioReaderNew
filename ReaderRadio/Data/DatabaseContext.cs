@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Data.SQLite;
 using System.IO;
-using ReaderRadio.Data.Schema;
 
 namespace ReaderRadio.Data
 {
@@ -40,20 +39,24 @@ namespace ReaderRadio.Data
         }
 
         /// <summary>
-        /// Развертывает все модули таблиц в рамках одной транзакции.
-        /// Важен порядок вызова: сначала справочники (Organization -> Radio), затем зависимые таблицы.
+        /// Развертывает все модули таблиц в рамках одной транзакции из файлов CreateTables.sql.
+        /// Порядок важен: сначала справочники (Organization -> Radios), затем зависимые таблицы.
         /// </summary>
+        /// <summary>Развертывает все модули таблиц из файлов CreateTables.sql в одной транзакции.</summary>
         public void Initialize()
         {
+            string[] modulesInOrder = { "Organization", "Radios", "Invoices", "Maintenance" };
+
             using (var connection = CreateConnection())
             using (var transaction = connection.BeginTransaction())
             {
                 try
                 {
-                    ExecuteSql(connection, OrganizationSchema.GetSql());
-                    ExecuteSql(connection, RadioSchema.GetSql());
-                    ExecuteSql(connection, InvoiceSchema.GetSql());
-                    ExecuteSql(connection, MaintenanceSchema.GetSql());
+                    foreach (string module in modulesInOrder)
+                    {
+                        string sql = SqlQueryLoader.Load(module, "CreateTables");
+                        ExecuteSql(connection, sql);
+                    }
 
                     transaction.Commit();
                 }
@@ -64,6 +67,7 @@ namespace ReaderRadio.Data
                 }
             }
         }
+
 
         private void ExecuteSql(SQLiteConnection connection, string sql)
         {

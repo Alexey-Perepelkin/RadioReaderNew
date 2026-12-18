@@ -1,0 +1,53 @@
+﻿-- Службы
+CREATE TABLE IF NOT EXISTS Services (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT NOT NULL UNIQUE
+);
+
+-- Предприятия
+CREATE TABLE IF NOT EXISTS Enterprises (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ServiceId INTEGER NOT NULL,
+    Name TEXT NOT NULL,
+    FOREIGN KEY (ServiceId) REFERENCES Services(Id) ON DELETE CASCADE
+);
+
+-- Подразделения / отделы
+CREATE TABLE IF NOT EXISTS Departments (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    EnterpriseId INTEGER NOT NULL,
+    Name TEXT NOT NULL,
+    FOREIGN KEY (EnterpriseId) REFERENCES Enterprises(Id) ON DELETE CASCADE
+);
+
+-- Станции / объекты
+CREATE TABLE IF NOT EXISTS Stations (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    DepartmentId INTEGER NOT NULL,
+    Name TEXT NOT NULL,
+    FOREIGN KEY (DepartmentId) REFERENCES Departments(Id) ON DELETE CASCADE
+);
+
+-- Владельцы / балансодержатели
+CREATE TABLE IF NOT EXISTS Owners (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    StationId INTEGER,
+    Name TEXT NOT NULL,
+    FOREIGN KEY (StationId) REFERENCES Stations(Id) ON DELETE SET NULL
+);
+
+-- Должности
+CREATE TABLE IF NOT EXISTS Positions (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT NOT NULL UNIQUE
+);
+
+-- Сотрудники
+CREATE TABLE IF NOT EXISTS Employees (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    FullName TEXT NOT NULL,
+    PositionId INTEGER,
+    DepartmentId INTEGER,
+    FOREIGN KEY (PositionId) REFERENCES Positions(Id) ON DELETE SET NULL,
+    FOREIGN KEY (DepartmentId) REFERENCES Departments(Id) ON DELETE SET NULL
+);

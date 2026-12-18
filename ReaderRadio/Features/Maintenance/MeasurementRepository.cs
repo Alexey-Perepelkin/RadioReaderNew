@@ -4,36 +4,25 @@ using ReaderRadio.Models;
 
 namespace ReaderRadio.Data.Repositories
 {
+    /// <summary>Репозиторий журнала замеров параметров и ТО.</summary>
     public class MeasurementRepository : BaseRepository
     {
-        public MeasurementRepository(DatabaseContext context) : base(context) { }
+        public MeasurementRepository(DatabaseContext context) : base(context, "Maintenance") { }
 
-        /// <summary>
-        /// Сохраняет протокол замера параметров и обновляет дату последнего ТО (и статус, если брак) в карточке рации.
-        /// </summary>
+        /// <summary>Сохраняет протокол замера и обновляет дату ТО (и статус при браке) в карточке рации.</summary>
         public int AddMeasurement(RadioMeasurement m)
         {
             if (m == null) throw new ArgumentNullException(nameof(m));
+
+            string sqlInsert = SqlQueryLoader.Load(FeatureName, "InsertMeasurement");
+            string sqlUpdateRadio = SqlQueryLoader.Load(FeatureName, "UpdateRadioAfterMeasurement");
 
             using (var conn = Context.CreateConnection())
             using (var tx = conn.BeginTransaction())
             {
                 try
                 {
-                    using (var cmd = new SQLiteCommand(@"
-                        INSERT INTO RadioMeasurements (
-                            RadioId, MeasuredDate, BatterySerial, BatteryCapacityPercent,
-                            TxPowerNominal, TxPowerHigh, FrequencyDeviationHz, TxThdPercent, ModInputSensitivityMv, MaxDeviationKhz,
-                            RxSensitivityUv, RxAudioPowerV, RxAudioPowerW, SelectivityDb, RxThdPercent, SquelchThresholdUv,
-                            StandbyCurrentMa, RxCurrentMa, TxCurrentHighA, LowBatteryAlarmV,
-                            ChargerStatus, SpeakerMicStatus, IsPassed, Comment
-                        ) VALUES (
-                            @rid, @date, @batSn, @batCap,
-                            @txNom, @txHigh, @freqDev, @txThd, @modSens, @maxDev,
-                            @rxSens, @rxPwrV, @rxPwrW, @selDb, @rxThd, @sqlUv,
-                            @stbyMa, @rxMa, @txA, @lowBat,
-                            @chg, @mic, @passed, @comment
-                        ); SELECT last_insert_rowid();", conn))
+                    using (var cmd = new SQLiteCommand(sqlInsert, conn))
                     {
                         cmd.Parameters.AddWithValue("@rid", m.RadioId);
                         cmd.Parameters.AddWithValue("@date", m.MeasuredDate.ToString("o"));
@@ -63,15 +52,11 @@ namespace ReaderRadio.Data.Repositories
                         m.Id = Convert.ToInt32(cmd.ExecuteScalar());
                     }
 
-                    // Обновляем дату последнего ТО в карточке рации (и переводим в ремонт, если замер не пройден)
-                    string radioSql = m.IsPassed
-                        ? "UPDATE Radios SET LastMaintenanceDate = @date WHERE Id = @rid;"
-                        : "UPDATE Radios SET LastMaintenanceDate = @date, Status = @repairStatus WHERE Id = @rid;";
-
-                    using (var rCmd = new SQLiteCommand(radioSql, conn))
+                    using (var rCmd = new SQLiteCommand(sqlUpdateRadio, conn))
                     {
                         rCmd.Parameters.AddWithValue("@date", m.MeasuredDate.ToString("o"));
                         rCmd.Parameters.AddWithValue("@rid", m.RadioId);
+                        rCmd.Parameters.AddWithValue("@isPassed", m.IsPassed ? 1 : 0);
                         rCmd.Parameters.AddWithValue("@repairStatus", (int)RadioStatus.InRepair);
                         rCmd.ExecuteNonQuery();
                     }

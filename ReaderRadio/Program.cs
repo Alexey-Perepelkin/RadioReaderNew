@@ -11,6 +11,7 @@ namespace ReaderRadio
     {
         static void Main(string[] args)
         {
+            ReaderRadio.Utils.ConsoleModeHelper.DisableQuickEdit();
             // 1. Загружаем настройки из settings.json и инициализируем локализацию (Language: "ru" или "en")
             var settings = new SettingsService();
             var loc = new LocalizationService(settings);
@@ -31,7 +32,7 @@ namespace ReaderRadio
             var dictRepo = new DictionaryRepositoryService(connectionString);
 
             // 4. Библиотека автоматически находит все классы пунктов меню, реализующие IConsoleMenuModule
-            var registry = new ConsoleModuleRegistry(readService, readers, dbInspector, excelImporter, dictRepo, loc);
+            var registry = new ConsoleModuleRegistry(dbContext, readService, readers, dbInspector, excelImporter, dictRepo, loc);
 
             // 5. Запускаем локальный HTTP API-сервер для надстройки Excel и главное меню
             using (var apiServer = new ExcelApiServer(readers, readService, port: 5055))

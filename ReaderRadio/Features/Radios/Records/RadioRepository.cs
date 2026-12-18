@@ -1,28 +1,26 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.SQLite;
+using System.Linq;
 using ReaderRadio.Models;
 using ReaderRadio.Utils;
 
 namespace ReaderRadio.Data.Repositories
 {
+    /// <summary>Репозиторий основного реестра радиостанций.</summary>
     public class RadioRepository : BaseRepository
     {
-        public RadioRepository(DatabaseContext context) : base(context) { }
+        public RadioRepository(DatabaseContext context) : base(context, "Radios.Records") { }
 
+        /// <summary>Возвращает карточку радиостанции по серийному номеру.</summary>
         public RadioRecord GetBySerialNumber(string serialNumber)
         {
             if (string.IsNullOrWhiteSpace(serialNumber)) return null;
-
-            using (var conn = Context.CreateConnection())
-            using (var cmd = new SQLiteCommand("SELECT * FROM Radios WHERE SerialNumber = @sn LIMIT 1;", conn))
-            {
-                cmd.Parameters.AddWithValue("@sn", serialNumber.Trim());
-                using (var reader = cmd.ExecuteReader())
-                    return reader.Read() ? Map(reader) : null;
-            }
+            return QueryFromSql("GetRadioBySerial", Map, new SQLiteParameter("@sn", serialNumber.Trim())).FirstOrDefault();
         }
 
+        /// <summary>Создаёт или обновляет карточку радиостанции в БД.</summary>
         public int SaveOrUpdate(RadioRecord radio)
         {
             string json = JsonHelper.Serialize(radio.Channels ?? new List<RadioChannel>());
@@ -45,16 +43,14 @@ namespace ReaderRadio.Data.Repositories
 
                 if (existing == null)
                 {
-                    cmd.CommandText = @"INSERT INTO Radios (SerialNumber, InventoryNumber, NetworkId, OsName, RadioModelId, OwnerId, Status, ChannelsJson, LastReadDate, LastMaintenanceDate, Comment)
-                                        VALUES (@sn, @inv, @net, @os, @model, @owner, @status, @json, @read, @maint, @comment);
-                                        SELECT last_insert_rowid();";
+                    cmd.CommandText = SqlQueryLoader.Load(FeatureName, "InsertRadio");
                     radio.Id = Convert.ToInt32(cmd.ExecuteScalar());
                 }
                 else
                 {
                     radio.Id = existing.Id;
                     cmd.Parameters.AddWithValue("@id", radio.Id);
-                    cmd.CommandText = @"UPDATE Radios SET InventoryNumber=@inv, NetworkId=@net, OsName=@os, RadioModelId=@model, OwnerId=@owner, Status=@status, ChannelsJson=@json, LastReadDate=@read, LastMaintenanceDate=@maint, Comment=@comment WHERE Id=@id;";
+                    cmd.CommandText = SqlQueryLoader.Load(FeatureName, "UpdateRadio");
                     cmd.ExecuteNonQuery();
                 }
 
@@ -62,7 +58,7 @@ namespace ReaderRadio.Data.Repositories
             }
         }
 
-        private RadioRecord Map(SQLiteDataReader r) => new RadioRecord
+        public RadioRecord Map(IDataRecord r) => new RadioRecord
         {
             Id = Convert.ToInt32(r["Id"]),
             SerialNumber = r["SerialNumber"].ToString(),
