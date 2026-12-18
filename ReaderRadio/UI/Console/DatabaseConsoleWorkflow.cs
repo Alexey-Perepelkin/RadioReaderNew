@@ -4,6 +4,9 @@ using ReaderRadio.UI.Console.Interfaces;
 
 namespace ReaderRadio.UI.Console
 {
+    /// <summary>
+    /// Пункт меню: просмотр всех таблиц и справочников базы данных SQLite.
+    /// </summary>
     public class DatabaseConsoleWorkflow : IConsoleMenuModule
     {
         private readonly DatabaseInspectorService _dbInspector;
@@ -24,20 +27,16 @@ namespace ReaderRadio.UI.Console
             {
                 System.Console.Clear();
                 var tables = _dbInspector.PrintAllTablesList(_loc.IsRussian);
-
                 System.Console.WriteLine($"\n[0] {_loc.T("BackToMain")}");
-                System.Console.Write($"\n{_loc.T("EnterTableNum")}");
 
-                string input = System.Console.ReadLine()?.Trim();
-                if (string.IsNullOrEmpty(input) || input == "0")
-                    return;
+                int idx = ConsoleUiHelper.ReadInt($"\n{_loc.T("EnterTableNum")}");
+                if (idx <= 0) return;
 
-                if (int.TryParse(input, out int idx) && idx >= 1 && idx <= tables.Count)
+                if (idx <= tables.Count)
                 {
                     System.Console.Clear();
                     _dbInspector.PrintTableData(tables[idx - 1].Name, _loc.IsRussian);
-                    System.Console.WriteLine($"\n{_loc.T("PressAnyKeyBack")}");
-                    System.Console.ReadKey(true);
+                    ConsoleUiHelper.Pause(_loc.T("PressAnyKeyBack"), _loc.IsRussian);
                 }
             }
         }

@@ -159,10 +159,11 @@
     <Compile Include="Services\OleDbSourceReader.cs" />
     <Compile Include="Services\RadioReadAndSaveService.cs" />
     <Compile Include="Services\SettingsService.cs" />
+    <Compile Include="UI\Console\ConsoleModuleRegistry.cs" />
     <Compile Include="UI\Console\DatabaseConsoleWorkflow.cs" />
-    <Compile Include="UI\Console\DictionaryConsoleHelper.cs" />
     <Compile Include="UI\Console\DictionaryEditorWorkflow.cs" />
     <Compile Include="UI\Console\ExcelImportWorkflow.cs" />
+    <Compile Include="UI\Console\Interfaces\ConsoleUiHelper.cs" />
     <Compile Include="UI\Console\Interfaces\IConsoleMenuModule.cs" />
     <Compile Include="UI\Console\MainConsoleMenu.cs" />
     <Compile Include="UI\Console\RadioPortWorkflow.cs" />
@@ -178,6 +179,13 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="Features\Catalogs\" />
+    <Folder Include="Features\Frequencies\" />
+    <Folder Include="Features\Invoices\" />
+    <Folder Include="Features\Measurements\" />
+    <Folder Include="Features\Organization\" />
+    <Folder Include="Features\Radios\" />
+    <Folder Include="Features\Repairs\" />
     <Folder Include="UI\Forms\" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
