@@ -8,6 +8,8 @@ namespace ReaderRadio.Models
     /// </summary>
     public class RadioChannel
     {
+        private string _squelchCode = string.Empty;
+
         /// <summary>
         /// Номер канала или зоны/канала (например: "1" или "Зона 1 - Кан. 4").
         /// </summary>
@@ -29,9 +31,24 @@ namespace ReaderRadio.Models
         public double TxFrequency { get; set; }
 
         /// <summary>
-        /// Субтон или код шумоподавителя (CTCSS / DCS / Color Code), если используется.
+        /// Строковое представление RX строго с точкой и тремя знаками после точки (например: "152.000").
         /// </summary>
-        public string SquelchCode { get; set; }
+        public string RxFrequencyText => RxFrequency.ToString("000.000", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Строковое представление TX строго с точкой и тремя знаками после точки (например: "152.000").
+        /// </summary>
+        public string TxFrequencyText => TxFrequency.ToString("000.000", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Субтон или код шумоподавителя (CTCSS / DCS / Color Code).
+        /// Любая запятая автоматически заменяется на точку.
+        /// </summary>
+        public string SquelchCode
+        {
+            get => _squelchCode;
+            set => _squelchCode = (value ?? string.Empty).Replace(',', '.');
+        }
 
         public RadioChannel()
         {
@@ -46,14 +63,10 @@ namespace ReaderRadio.Models
         /// </summary>
         public string ToDisplayString()
         {
-            // Строгий формат ХХХ.ХХХ (3 цифры до точки, 3 после, разделитель — точка)
-            string txStr = TxFrequency.ToString("000.000", CultureInfo.InvariantCulture);
-            string rxStr = RxFrequency.ToString("000.000", CultureInfo.InvariantCulture);
-
             ParseSquelchTones(SquelchCode, out string txPl, out string rxPl);
 
-            string txPart = string.IsNullOrEmpty(txPl) ? $"TX: {txStr}" : $"TX: {txStr} ({txPl})";
-            string rxPart = string.IsNullOrEmpty(rxPl) ? $"RX: {rxStr}" : $"RX: {rxStr} ({rxPl})";
+            string txPart = string.IsNullOrEmpty(txPl) ? $"TX: {TxFrequencyText}" : $"TX: {TxFrequencyText} ({txPl})";
+            string rxPart = string.IsNullOrEmpty(rxPl) ? $"RX: {RxFrequencyText}" : $"RX: {RxFrequencyText} ({rxPl})";
 
             return $"{ChannelNumber,2} | {txPart} | {rxPart}";
         }
@@ -72,7 +85,6 @@ namespace ReaderRadio.Models
 
             string s = squelch.Trim();
 
-            // Если в строке явно разделены TX и RX (например, "TX:88.5 RX:100.0")
             if (s.Contains("TX:") || s.Contains("RX:"))
             {
                 var parts = s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -86,7 +98,6 @@ namespace ReaderRadio.Models
             }
             else
             {
-                // Если записан один общий код (например, "88.5" или "D023N") — он действует и на TX, и на RX
                 txPl = s;
                 rxPl = s;
             }

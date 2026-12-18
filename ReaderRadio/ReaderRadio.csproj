@@ -100,6 +100,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Api\ExcelApiServer.cs" />
     <Compile Include="Data\DatabaseContext.cs" />
     <Compile Include="Data\Repositories\BaseRepository.cs" />
     <Compile Include="Data\Repositories\FrequencyHistoryRepository.cs" />
@@ -125,6 +126,7 @@
     <Compile Include="Devices\Mototrbo\XnlMessageExecutor.cs" />
     <Compile Include="Devices\RadioReaderRegistry.cs" />
     <Compile Include="Devices\ReadRadioResult.cs" />
+    <Compile Include="Devices\Test\TestRadioReader.cs" />
     <Compile Include="Models\AllowedFrequency.cs" />
     <Compile Include="Models\Assembly.cs" />
     <Compile Include="Models\Department.cs" />

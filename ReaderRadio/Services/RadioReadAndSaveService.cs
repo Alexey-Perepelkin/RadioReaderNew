@@ -87,7 +87,7 @@ namespace ReaderRadio.Services
         /// <summary>
         /// Сохраняет результат чтения в SQLite: справочник моделей, карточка рации, история частот.
         /// </summary>
-        private void SaveToSqlite(ReadRadioResult result, IRadioReader reader)
+        public void SaveToSqlite(ReadRadioResult result, IRadioReader reader)
         {
             string manufacturer = reader.Manufacturer;
 
