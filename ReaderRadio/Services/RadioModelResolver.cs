@@ -8,7 +8,7 @@ namespace ReaderRadio.Services
     /// <summary>
     /// Назначение: Поиск модели радиостанции в справочнике RadioModels по заводскому коду (ModelCode) или названию, либо её автосоздание.
     /// Откуда берёт данные: Принимает название/код модели от драйвера IRadioReader и список моделей из Core.Database.
-    /// Куда передаёт данные: Возвращает найденную или созданную запись RadioModel в RadioStorageService.
+    /// Куда передаёт данные: Возвращает найденную или созданную запись RadioModel в RadioReadAndSaveService.
     /// </summary>
     internal sealed class RadioModelResolver
     {

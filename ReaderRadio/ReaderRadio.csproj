@@ -100,6 +100,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Api\DbViewerServer.cs" />
     <Compile Include="Api\ExcelApiServer.cs" />
     <Compile Include="Core\Database.cs" />
     <Compile Include="Core\DatabaseOperations.cs" />
@@ -159,7 +160,7 @@
     <Compile Include="Devices\RadioReaderRegistry.cs" />
     <Compile Include="Devices\ReadRadioResult.cs" />
     <Compile Include="Devices\RadioTest\TestRadioReader.cs" />
-    <Content Include="Core\CreateTables.sql" />
+    <EmbeddedResource Include="Core\CreateTables.sql" />
     <Content Include="Features\Invoices\Sql\CreateTables.sql" />
     <Compile Include="Features\Radios\AllowedFrequencies\AllowedFrequency.cs" />
     <Compile Include="Features\Maintenance\Assembly.cs" />
@@ -191,7 +192,9 @@
     <Compile Include="Services\FrequencyCheckService.cs" />
     <Compile Include="Services\LocalizationService.cs" />
     <Compile Include="Services\OleDbSourceReader.cs" />
+    <Compile Include="Services\RadioModelResolver.cs" />
     <Compile Include="Services\RadioReadAndSaveService.cs" />
+    <Compile Include="Services\RadioStorageService.cs" />
     <Compile Include="Services\SettingsService.cs" />
     <Compile Include="UI\Console\ConsoleModeHelper.cs" />
     <Compile Include="UI\Console\ConsoleModuleRegistry.cs" />

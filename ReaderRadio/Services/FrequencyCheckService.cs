@@ -1,55 +1,64 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using ReaderRadio.Data.Repositories;
-using ReaderRadio.Models;
+using ReaderRadio.Core;
+using ReaderRadio.Devices;
 
 namespace ReaderRadio.Services
 {
     /// <summary>
-    /// Сервис автоматической сверки прошитых частот радиостанции с разрешенными частотами предприятия.
+    /// Назначение: Проверка считанных частот радиостанции на соответствие разрешённым частотам владельца или службы.
+    /// Откуда берёт данные: Принимает карточку RadioRecord, результат чтения ReadRadioResult и справочники из Core.Database.
+    /// Куда передаёт данные: Возвращает список текстовых предупреждений в RadioReadAndSaveService и UI.
     /// </summary>
-    public class FrequencyCheckService
+    internal sealed class FrequencyCheckService
     {
-        private readonly LookupRepository _lookupRepo;
-        private const double ToleranceMhz = 0.0001; // Допуск 100 Гц при сравнении double
+        private readonly Database _db;
 
-        public FrequencyCheckService(LookupRepository lookupRepo)
+        public FrequencyCheckService(Database db)
         {
-            _lookupRepo = lookupRepo ?? throw new ArgumentNullException(nameof(lookupRepo));
+            _db = db ?? throw new ArgumentNullException(nameof(db));
         }
 
-        /// <summary>
-        /// Проверяет список каналов радиостанции для указанного предприятия.
-        /// Возвращает список предупреждений по неразрешенным частотам (если список пуст — всё в норме).
-        /// </summary>
-        public List<string> ValidateChannels(int enterpriseId, List<RadioChannel> channels)
+        public List<string> Check(RadioRecord radio, ReadRadioResult result)
         {
             var warnings = new List<string>();
-            if (channels == null || channels.Count == 0)
+            if (radio == null || !radio.OwnerId.HasValue || result?.Channels == null)
                 return warnings;
 
-            List<double> allowed = _lookupRepo.GetAllowedFrequenciesByEnterprise(enterpriseId);
+            var owner = _db.GetById<Owner>(radio.OwnerId.Value);
+            if (owner == null) return warnings;
 
-            foreach (var ch in channels)
+            var enterprise = _db.GetById<Enterprise>(owner.EnterpriseId);
+            int? serviceId = enterprise?.ServiceId;
+
+            var allowed = _db.GetAll<AllowedFrequency>()
+                .Where(f => (f.OwnerId.HasValue && f.OwnerId.Value == owner.Id) ||
+                            (serviceId.HasValue && f.ServiceId.HasValue && f.ServiceId.Value == serviceId.Value))
+                .ToList();
+
+            if (allowed.Count == 0) return warnings;
+
+            foreach (var ch in result.Channels)
             {
-                if (ch.RxFrequency > 0 && !IsFrequencyAllowed(ch.RxFrequency, allowed))
-                {
-                    warnings.Add($"Канал {ch.ChannelNumber} ({ch.ChannelName}): неразрешенная частота RX {ch.RxFrequency:F4} МГц");
-                }
+                if (ch.RxFrequency <= 0) continue;
 
-                if (ch.TxFrequency > 0 && !IsFrequencyAllowed(ch.TxFrequency, allowed))
-                {
-                    warnings.Add($"Канал {ch.ChannelNumber} ({ch.ChannelName}): неразрешенная частота TX {ch.TxFrequency:F4} МГц");
-                }
+                bool ok = allowed.Any(a =>
+                    Math.Abs(ParseFreq(a.RxFrequency) - ch.RxFrequency) < 0.0005 ||
+                    Math.Abs(ParseFreq(a.TxFrequency) - ch.RxFrequency) < 0.0005);
+
+                if (!ok)
+                    warnings.Add($"Канал {ch.ChannelNumber}: частота RX {ch.RxFrequency:F4} МГц отсутствует в разрешённых.");
             }
 
             return warnings;
         }
 
-        private bool IsFrequencyAllowed(double freq, List<double> allowedList)
+        private static double ParseFreq(string text)
         {
-            return allowedList.Any(a => Math.Abs(a - freq) <= ToleranceMhz);
+            if (string.IsNullOrWhiteSpace(text)) return 0;
+            return double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out double v) ? v : 0;
         }
     }
 }
