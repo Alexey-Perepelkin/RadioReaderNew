@@ -1,0 +1,238 @@
+﻿-- Единый скрипт инициализации структуры базы данных ReaderRadio (SQLite)
+PRAGMA foreign_keys = ON;
+
+-- 1. Организационная структура и сотрудники
+CREATE TABLE IF NOT EXISTS Services (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ShortName TEXT NOT NULL DEFAULT '',
+    FullName TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Enterprises (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ServiceId INTEGER NOT NULL,
+    ShortName TEXT NOT NULL DEFAULT '',
+    FullName TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (ServiceId) REFERENCES Services(Id)
+);
+
+CREATE TABLE IF NOT EXISTS Departments (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Stations (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Positions (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Owners (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    EnterpriseId INTEGER NOT NULL,
+    DepartmentId INTEGER NULL,
+    StationId INTEGER NULL,
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (EnterpriseId) REFERENCES Enterprises(Id),
+    FOREIGN KEY (DepartmentId) REFERENCES Departments(Id),
+    FOREIGN KEY (StationId) REFERENCES Stations(Id)
+);
+
+CREATE TABLE IF NOT EXISTS Employees (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    FullName TEXT NOT NULL DEFAULT '',
+    PersonnelNumber TEXT NOT NULL DEFAULT '',
+    BadgeIssueDate TEXT NULL,
+    PositionId INTEGER NULL,
+    OwnerId INTEGER NULL,
+    Phone TEXT NOT NULL DEFAULT '',
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (PositionId) REFERENCES Positions(Id),
+    FOREIGN KEY (OwnerId) REFERENCES Owners(Id)
+);
+
+-- 2. Радиостанции, модели и частоты
+CREATE TABLE IF NOT EXISTS RadioModels (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ModelName TEXT NOT NULL DEFAULT '',
+    ModelCode TEXT NOT NULL DEFAULT '',
+    Comment TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS AllowedFrequencies (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ServiceId INTEGER NULL,
+    OwnerId INTEGER NULL,
+    RxFrequency TEXT NOT NULL DEFAULT '',
+    TxFrequency TEXT NOT NULL DEFAULT '',
+    Description TEXT NOT NULL DEFAULT '',
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (ServiceId) REFERENCES Services(Id),
+    FOREIGN KEY (OwnerId) REFERENCES Owners(Id)
+);
+
+CREATE TABLE IF NOT EXISTS Radios (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    SerialNumber TEXT NOT NULL DEFAULT '',
+    InventoryNumber TEXT NOT NULL DEFAULT '',
+    RadioModelId INTEGER NULL,
+    ModelText TEXT NOT NULL DEFAULT '',
+    OwnerId INTEGER NULL,
+    EmployeeId INTEGER NULL,
+    Status INTEGER NOT NULL DEFAULT 0,
+    NetworkNumber TEXT NOT NULL DEFAULT '',
+    LastMaintenanceDate TEXT NULL,
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (RadioModelId) REFERENCES RadioModels(Id),
+    FOREIGN KEY (OwnerId) REFERENCES Owners(Id),
+    FOREIGN KEY (EmployeeId) REFERENCES Employees(Id)
+);
+
+CREATE TABLE IF NOT EXISTS RadioChannels (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    RadioId INTEGER NOT NULL,
+    ChannelNumber INTEGER NOT NULL DEFAULT 1,
+    ChannelName TEXT NOT NULL DEFAULT '',
+    RxFrequency TEXT NOT NULL DEFAULT '',
+    TxFrequency TEXT NOT NULL DEFAULT '',
+    RxTone TEXT NOT NULL DEFAULT '',
+    TxTone TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (RadioId) REFERENCES Radios(Id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS RadioFrequencyHistory (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    RadioId INTEGER NOT NULL,
+    RecordedDate TEXT NOT NULL,
+    ChannelsSnapshot TEXT NOT NULL DEFAULT '',
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (RadioId) REFERENCES Radios(Id) ON DELETE CASCADE
+);
+
+-- 3. Накладные (приёмка и выдача)
+CREATE TABLE IF NOT EXISTS Invoices (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    InvoiceNumber TEXT NOT NULL DEFAULT '',
+    InvoiceDate TEXT NOT NULL,
+    Type INTEGER NOT NULL DEFAULT 1,
+    OwnerId INTEGER NULL,
+    EmployeeId INTEGER NULL,
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (OwnerId) REFERENCES Owners(Id),
+    FOREIGN KEY (EmployeeId) REFERENCES Employees(Id)
+);
+
+CREATE TABLE IF NOT EXISTS InvoiceItems (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    InvoiceId INTEGER NOT NULL,
+    RadioId INTEGER NOT NULL,
+    Completeness TEXT NOT NULL DEFAULT '',
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (InvoiceId) REFERENCES Invoices(Id) ON DELETE CASCADE,
+    FOREIGN KEY (RadioId) REFERENCES Radios(Id)
+);
+
+-- 4. ТО, ремонты и комплектующие
+CREATE TABLE IF NOT EXISTS Assemblies (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT NOT NULL DEFAULT '',
+    Comment TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Parts (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    AssemblyId INTEGER NOT NULL,
+    Name TEXT NOT NULL DEFAULT '',
+    PartNumber TEXT NOT NULL DEFAULT '',
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (AssemblyId) REFERENCES Assemblies(Id)
+);
+
+CREATE TABLE IF NOT EXISTS PartModelCompatibilities (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    PartId INTEGER NOT NULL,
+    RadioModelId INTEGER NOT NULL,
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (PartId) REFERENCES Parts(Id),
+    FOREIGN KEY (RadioModelId) REFERENCES RadioModels(Id)
+);
+
+CREATE TABLE IF NOT EXISTS ModelParameterNorms (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    RadioModelId INTEGER NOT NULL,
+    TxPowerNominalMin REAL NOT NULL DEFAULT 0,
+    TxPowerNominalMax REAL NOT NULL DEFAULT 0,
+    TxPowerHighMin REAL NOT NULL DEFAULT 0,
+    TxPowerHighMax REAL NOT NULL DEFAULT 0,
+    FrequencyDeviationMin REAL NOT NULL DEFAULT 0,
+    FrequencyDeviationMax REAL NOT NULL DEFAULT 0,
+    TxThdMin REAL NOT NULL DEFAULT 0,
+    TxThdMax REAL NOT NULL DEFAULT 0,
+    ModInputMin REAL NOT NULL DEFAULT 0,
+    ModInputMax REAL NOT NULL DEFAULT 0,
+    MaxDeviationMin REAL NOT NULL DEFAULT 0,
+    MaxDeviationMax REAL NOT NULL DEFAULT 0,
+    RxSensitivityMin REAL NOT NULL DEFAULT 0,
+    RxSensitivityMax REAL NOT NULL DEFAULT 0,
+    RxAudioPowerVMin REAL NOT NULL DEFAULT 0,
+    RxAudioPowerVMax REAL NOT NULL DEFAULT 0,
+    RxAudioPowerWDefault TEXT NOT NULL DEFAULT '>0,5',
+    SelectivityDbDefault TEXT NOT NULL DEFAULT '71',
+    RxThdMin REAL NOT NULL DEFAULT 0,
+    RxThdMax REAL NOT NULL DEFAULT 0,
+    SquelchMin REAL NOT NULL DEFAULT 0,
+    SquelchMax REAL NOT NULL DEFAULT 0,
+    StandbyCurrentMaDefault TEXT NOT NULL DEFAULT '50',
+    RxCurrentMaMin REAL NOT NULL DEFAULT 0,
+    RxCurrentMaMax REAL NOT NULL DEFAULT 0,
+    LowBatteryAlarmVDefault TEXT NOT NULL DEFAULT '5,8',
+    FOREIGN KEY (RadioModelId) REFERENCES RadioModels(Id)
+);
+
+CREATE TABLE IF NOT EXISTS RadioMeasurements (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    RadioId INTEGER NOT NULL,
+    MeasuredDate TEXT NOT NULL,
+    BatterySerial TEXT NOT NULL DEFAULT '',
+    BatteryCapacityPercent TEXT NOT NULL DEFAULT '',
+    TxPowerNominal TEXT NOT NULL DEFAULT '',
+    TxPowerHigh TEXT NOT NULL DEFAULT '',
+    FrequencyDeviationHz TEXT NOT NULL DEFAULT '',
+    TxThdPercent TEXT NOT NULL DEFAULT '',
+    ModInputSensitivityMv TEXT NOT NULL DEFAULT '',
+    MaxDeviationKhz TEXT NOT NULL DEFAULT '',
+    RxSensitivityUv TEXT NOT NULL DEFAULT '',
+    RxAudioPowerV TEXT NOT NULL DEFAULT '',
+    RxAudioPowerW TEXT NOT NULL DEFAULT '',
+    SelectivityDb TEXT NOT NULL DEFAULT '',
+    RxThdPercent TEXT NOT NULL DEFAULT '',
+    SquelchThresholdUv TEXT NOT NULL DEFAULT '',
+    StandbyCurrentMa TEXT NOT NULL DEFAULT '',
+    RxCurrentMa TEXT NOT NULL DEFAULT '',
+    TxCurrentHighA TEXT NOT NULL DEFAULT '',
+    LowBatteryAlarmV TEXT NOT NULL DEFAULT '',
+    ChargerStatus TEXT NOT NULL DEFAULT '',
+    SpeakerMicStatus TEXT NOT NULL DEFAULT '',
+    IsPassed INTEGER NOT NULL DEFAULT 1,
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (RadioId) REFERENCES Radios(Id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS RepairLogs (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    RadioId INTEGER NOT NULL,
+    RepairDate TEXT NOT NULL,
+    ActNumber TEXT NOT NULL DEFAULT '',
+    FaultDescription TEXT NOT NULL DEFAULT '',
+    WorkPerformed TEXT NOT NULL DEFAULT '',
+    AssemblyId INTEGER NULL,
+    PartId INTEGER NULL,
+    Comment TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (RadioId) REFERENCES Radios(Id) ON DELETE CASCADE,
+    FOREIGN KEY (AssemblyId) REFERENCES Assemblies(Id),
+    FOREIGN KEY (PartId) REFERENCES Parts(Id)
+);

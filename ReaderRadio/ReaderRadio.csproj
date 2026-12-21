@@ -101,6 +101,34 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Api\ExcelApiServer.cs" />
+    <Compile Include="Core\Database.cs" />
+    <Compile Include="Core\DatabaseOperations.cs" />
+    <Compile Include="Inport\ExcelImporter.cs" />
+    <Compile Include="Inport\ExcelImporterExecution.cs" />
+    <Compile Include="Inport\FileTableReader.cs" />
+    <Compile Include="Inport\ImportModels.cs" />
+    <Compile Include="Core\Models\AllowedFrequency.cs" />
+    <Compile Include="Core\Models\Assembly.cs" />
+    <Compile Include="Core\Models\Department.cs" />
+    <Compile Include="Core\Models\Employee.cs" />
+    <Compile Include="Core\Models\Enterprise.cs" />
+    <Compile Include="Core\Models\Invoice.cs" />
+    <Compile Include="Core\Models\InvoiceItem.cs" />
+    <Compile Include="Core\Models\InvoiceType.cs" />
+    <Compile Include="Core\Models\ModelParameterNorm.cs" />
+    <Compile Include="Core\Models\Owner.cs" />
+    <Compile Include="Core\Models\Part.cs" />
+    <Compile Include="Core\Models\PartModelCompatibility.cs" />
+    <Compile Include="Core\Models\Position.cs" />
+    <Compile Include="Core\Models\RadioChannel.cs" />
+    <Compile Include="Core\Models\RadioFrequencyHistory.cs" />
+    <Compile Include="Core\Models\RadioMeasurement.cs" />
+    <Compile Include="Core\Models\RadioModel.cs" />
+    <Compile Include="Core\Models\RadioRecord.cs" />
+    <Compile Include="Core\Models\RadioStatus.cs" />
+    <Compile Include="Core\Models\RepairLog.cs" />
+    <Compile Include="Core\Models\Service.cs" />
+    <Compile Include="Core\Models\Station.cs" />
     <Compile Include="Data\DatabaseContext.cs" />
     <Compile Include="Data\Repositories\BaseRepository.cs" />
     <Compile Include="Features\Radios\History\FrequencyHistoryRepository.cs" />
@@ -113,21 +141,22 @@
     <Compile Include="Data\Schema\OrganizationSchema.cs" />
     <Compile Include="Data\Schema\RadioSchema.cs" />
     <Compile Include="Data\SqlQueryLoader.cs" />
-    <Compile Include="Devices\IcomF3G\IcomF3GMemoryParser.cs" />
-    <Compile Include="Devices\IcomF3G\IcomF3GPortProtocol.cs" />
-    <Compile Include="Devices\IcomF3G\IcomF3GReader.cs" />
+    <Compile Include="Devices\ICOM\F3G\IcomF3GMemoryParser.cs" />
+    <Compile Include="Devices\ICOM\F3G\IcomF3GPortProtocol.cs" />
+    <Compile Include="Devices\ICOM\F3G\IcomF3GReader.cs" />
     <Compile Include="Devices\Interfaces\IRadioReader.cs" />
     <Compile Include="Devices\Interfaces\ISerialNumberWriter.cs" />
-    <Compile Include="Devices\MotorolaGp\Gp340PortProtocol.cs" />
-    <Compile Include="Devices\MotorolaGp\MotorolaGpMemoryParser.cs" />
-    <Compile Include="Devices\MotorolaGp\MotorolaGpReader.cs" />
-    <Compile Include="Devices\Mototrbo\MototrboOutputParser.cs" />
-    <Compile Include="Devices\Mototrbo\MototrboPortProtocol.cs" />
-    <Compile Include="Devices\Mototrbo\MototrboReader.cs" />
-    <Compile Include="Devices\Mototrbo\XnlMessageExecutor.cs" />
+    <Compile Include="Devices\MOTOROLA\GP\Gp340PortProtocol.cs" />
+    <Compile Include="Devices\MOTOROLA\GP\MotorolaGpMemoryParser.cs" />
+    <Compile Include="Devices\MOTOROLA\GP\MotorolaGpReader.cs" />
+    <Compile Include="Devices\MOTOROLA\DP\MototrboOutputParser.cs" />
+    <Compile Include="Devices\MOTOROLA\DP\MototrboPortProtocol.cs" />
+    <Compile Include="Devices\MOTOROLA\DP\MototrboReader.cs" />
+    <Compile Include="Devices\MOTOROLA\DP\XnlMessageExecutor.cs" />
     <Compile Include="Devices\RadioReaderRegistry.cs" />
     <Compile Include="Devices\ReadRadioResult.cs" />
-    <Compile Include="Devices\Test\TestRadioReader.cs" />
+    <Compile Include="Devices\RadioTest\TestRadioReader.cs" />
+    <Content Include="Core\CreateTables.sql" />
     <Content Include="Features\Invoices\Sql\CreateTables.sql" />
     <Compile Include="Features\Radios\AllowedFrequencies\AllowedFrequency.cs" />
     <Compile Include="Features\Maintenance\Assembly.cs" />
@@ -205,6 +234,7 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="Devices\COMRADE\R5\" />
     <Folder Include="Features\Radios\AllowedFrequencies\Sql\" />
     <Folder Include="Features\Radios\Models\Sql\" />
     <Folder Include="UI\Forms\" />
