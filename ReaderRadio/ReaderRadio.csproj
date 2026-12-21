@@ -105,6 +105,7 @@
     <Compile Include="Core\DatabaseOperations.cs" />
     <Compile Include="Devices\ComPortInfo.cs" />
     <Compile Include="Devices\ConnectionEndpoint.cs" />
+    <Compile Include="Devices\ReadChannelInfo.cs" />
     <Compile Include="Inport\ExcelImporter.cs" />
     <Compile Include="Inport\ExcelImporterExecution.cs" />
     <Compile Include="Inport\FileTableReader.cs" />

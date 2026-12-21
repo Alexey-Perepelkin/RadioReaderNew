@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using ReaderRadio.Models;
+
 
 namespace ReaderRadio.Devices.Mototrbo
 {
@@ -21,7 +21,7 @@ namespace ReaderRadio.Devices.Mototrbo
             _ipAddress = ipAddress;
         }
 
-        public (string Model, string Serial, List<RadioChannel> Channels) ReadCodeplug()
+        public (string Model, string Serial, List<ReadChannelInfo> Channels) ReadCodeplug()
         {
             string currentDir = AppDomain.CurrentDomain.BaseDirectory;
 

@@ -9,8 +9,9 @@ using ReaderRadio.Models;
 namespace ReaderRadio.Services
 {
     /// <summary>
-    /// Опрашивает выбранный COM-порт (Motorola GP / ICOM) или IP-адрес (MOTOTRBO)
-    /// поддерживаемыми драйверами и автоматически сохраняет результат в базу данных SQLite.
+    /// Назначение: Опрашивает выбранный COM-порт (Motorola GP / ICOM) или IP-адрес (MOTOTRBO) поддерживаемыми драйверами и сохраняет результат в SQLite.
+    /// Откуда берёт данные: Принимает порт/IP от консольного меню или ExcelApiServer, опрашивает драйверы IRadioReader и получает ReadRadioResult.
+    /// Куда передаёт данные: Преобразует ReadChannelInfo в модели БД и записывает данные в SQLite через LookupRepository, RadioRepository и FrequencyHistoryRepository.
     /// </summary>
     public class RadioReadAndSaveService
     {
@@ -105,6 +106,16 @@ namespace ReaderRadio.Services
                     DeviceType = "Носимая"
                 });
 
+            // Конвертируем независимые каналы драйвера (ReadChannelInfo) в модель БД (RadioChannel)
+            var dbChannels = result.Channels.Select(c => new RadioChannel
+            {
+                ChannelNumber = c.ChannelNumber,
+                ChannelName = c.ChannelName,
+                RxFrequency = c.RxFrequency,
+                TxFrequency = c.TxFrequency,
+                SquelchCode = c.SquelchCode
+            }).ToList();
+
             // Ищем рацию по серийному номеру, чтобы не затереть уже заполненные поля
             var radio = _radioRepo.GetBySerialNumber(result.SerialNumber);
             if (radio == null)
@@ -117,11 +128,11 @@ namespace ReaderRadio.Services
                 };
             }
 
-            radio.Channels = result.Channels;
+            radio.Channels = dbChannels;
             radio.LastReadDate = DateTime.Now;
 
             int radioId = _radioRepo.SaveOrUpdate(radio);
-            _historyRepo.Add(radioId, result.Channels, $"Считано ({reader.ReaderName})");
+            _historyRepo.Add(radioId, dbChannels, $"Считано ({reader.ReaderName})");
 
             Console.WriteLine($"Сохранено в SQLite (ID карточки: {radioId}, Производитель: {manufacturer}).");
         }

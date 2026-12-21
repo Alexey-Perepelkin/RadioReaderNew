@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using ReaderRadio.Models;
+
 using ReaderRadio.Utils;
 
 namespace ReaderRadio.Devices.IcomF3G
@@ -52,9 +52,9 @@ namespace ReaderRadio.Devices.IcomF3G
         /// <summary>
         /// Разбирает таблицу каналов ICOM (до 32 каналов, смещение 0x0240, шаг 20 байт на канал).
         /// </summary>
-        public static List<RadioChannel> ParseChannels(byte[] eeprom)
+        public static List<ReadChannelInfo> ParseChannels(byte[] eeprom)
         {
-            var result = new List<RadioChannel>();
+            var result = new List<ReadChannelInfo>();
             if (eeprom == null)
                 return result;
 
@@ -86,7 +86,7 @@ namespace ReaderRadio.Devices.IcomF3G
                             : $"TX:{txTone} RX:{rxTone}".Trim();
                     }
 
-                    result.Add(new RadioChannel
+                    result.Add(new ReadChannelInfo
                     {
                         ChannelNumber = (ch + 1).ToString(),
                         ChannelName = $"Канал {ch + 1}",

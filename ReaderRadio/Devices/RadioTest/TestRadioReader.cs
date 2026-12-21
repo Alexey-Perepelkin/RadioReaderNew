@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using ReaderRadio.Models;
+
 
 namespace ReaderRadio.Devices.Test
 {
@@ -18,9 +18,9 @@ namespace ReaderRadio.Devices.Test
         public ReadRadioResult Read(string portName)
         {
             // Принимаем любой порт (или только "TEST", если захочешь ограничить)
-            var channels = new List<RadioChannel>
+            var channels = new List<ReadChannelInfo>
             {
-                new RadioChannel
+                new ReadChannelInfo
                 {
                     ChannelNumber = "1",
                     ChannelName = "Дежурный 1",
@@ -28,7 +28,7 @@ namespace ReaderRadio.Devices.Test
                     TxFrequency = 148.0250,
                     SquelchCode = "88.5"
                 },
-                new RadioChannel
+                new ReadChannelInfo
                 {
                     ChannelNumber = "2",
                     ChannelName = "Оперативный 2",
@@ -36,7 +36,7 @@ namespace ReaderRadio.Devices.Test
                     TxFrequency = 151.8250,
                     SquelchCode = "114.8"
                 },
-                new RadioChannel
+                new ReadChannelInfo
                 {
                     ChannelNumber = "3",
                     ChannelName = "Репитер 3",
@@ -44,7 +44,7 @@ namespace ReaderRadio.Devices.Test
                     TxFrequency = 159.9500,
                     SquelchCode = "D023N"
                 },
-                new RadioChannel
+                new ReadChannelInfo
                 {
                     ChannelNumber = "4",
                     ChannelName = "Резерв 4",

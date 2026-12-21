@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using ReaderRadio.Models;
+
 
 namespace ReaderRadio.Devices.Mototrbo
 {
@@ -11,14 +11,14 @@ namespace ReaderRadio.Devices.Mototrbo
     /// </summary>
     internal static class MototrboOutputParser
     {
-        public static (string Model, string Serial, List<RadioChannel> Channels) Parse(string rawOutput)
+        public static (string Model, string Serial, List<ReadChannelInfo> Channels) Parse(string rawOutput)
         {
             if (string.IsNullOrWhiteSpace(rawOutput))
                 throw new InvalidDataException("Скрипт read_DP.ps1 не вернул данных.");
 
             string model = "MOTOTRBO";
             string serial = "Unknown";
-            var channels = new List<RadioChannel>();
+            var channels = new List<ReadChannelInfo>();
 
             string[] lines = rawOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
@@ -57,7 +57,7 @@ namespace ReaderRadio.Devices.Mototrbo
                                 ? parts[4].Trim()
                                 : string.Empty;
 
-                            channels.Add(new RadioChannel
+                            channels.Add(new ReadChannelInfo
                             {
                                 ChannelNumber = chNum,
                                 ChannelName = chName,

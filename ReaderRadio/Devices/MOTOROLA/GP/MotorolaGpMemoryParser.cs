@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
-using ReaderRadio.Models;
+
 using ReaderRadio.Utils;
 
 namespace ReaderRadio.Devices.MotorolaGp
@@ -34,9 +34,9 @@ namespace ReaderRadio.Devices.MotorolaGp
         /// <summary>
         /// Разбирает 256-байтный буфер каналов GP340 (максимум 16 каналов, шаг записи — 15 байт на канал).
         /// </summary>
-        public static List<RadioChannel> ParseChannels(byte[] cBuf)
+        public static List<ReadChannelInfo> ParseChannels(byte[] cBuf)
         {
-            var result = new List<RadioChannel>();
+            var result = new List<ReadChannelInfo>();
             if (cBuf == null)
                 return result;
 
@@ -73,7 +73,7 @@ namespace ReaderRadio.Devices.MotorolaGp
                         squelch = txPl == rxPl ? txPl : $"TX:{txPl} RX:{rxPl}".Trim();
                     }
 
-                    result.Add(new RadioChannel
+                    result.Add(new ReadChannelInfo
                     {
                         ChannelNumber = (ch + 1).ToString(),
                         ChannelName = $"Канал {ch + 1}",

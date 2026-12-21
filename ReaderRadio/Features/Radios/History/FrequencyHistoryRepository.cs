@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SQLite;
+using ReaderRadio.Devices;
 using ReaderRadio.Models;
 using ReaderRadio.Utils;
 
@@ -37,5 +38,10 @@ namespace ReaderRadio.Data.Repositories
             Channels = JsonHelper.Deserialize<List<RadioChannel>>(r["ChannelsJson"]?.ToString()),
             Comment = r["Comment"]?.ToString() ?? string.Empty
         };
+
+        internal void Add(int radioId, List<ReadChannelInfo> channels, string v)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

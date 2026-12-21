@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using ReaderRadio.Models;
+
 
 namespace ReaderRadio.Devices
 {
@@ -27,7 +27,7 @@ namespace ReaderRadio.Devices
         public string NetworkId { get; set; }
 
         /// <summary>Список считанных каналов (RX / TX / субтоны).</summary>
-        public List<RadioChannel> Channels { get; set; }
+        public List<ReadChannelInfo> Channels { get; set; }
 
         public ReadRadioResult()
         {
@@ -35,7 +35,7 @@ namespace ReaderRadio.Devices
             ModelName = string.Empty;
             SerialNumber = string.Empty;
             NetworkId = string.Empty;
-            Channels = new List<RadioChannel>();
+            Channels = new List<ReadChannelInfo>();
         }
 
         public static ReadRadioResult Fail(string error) => new ReadRadioResult
