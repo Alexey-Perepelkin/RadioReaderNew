@@ -8,6 +8,7 @@ using ReaderRadio.Utils;
 
 namespace ReaderRadio.UI.Console
 {
+
     public class RadioPortWorkflow : IConsoleMenuModule
     {
         private readonly RadioReadAndSaveService _readService;
@@ -88,7 +89,7 @@ namespace ReaderRadio.UI.Console
         {
             while (true)
             {
-                var endpoints = HardwareDiscoveryService.DiscoverActiveEndpoints();
+                var endpoints = ComPortFinder.DiscoverActiveEndpoints();
                 if (endpoints.Count == 0)
                 {
                     System.Console.WriteLine($"\n{_loc.T("NoEndpoints")}");

@@ -8,8 +8,9 @@ using ReaderRadio.Models;
 namespace ReaderRadio.Devices.Mototrbo
 {
     /// <summary>
-    /// Запускает локальный 32-битный скрипт read_DP.ps1 из текущей директории приложения,
-    /// используя библиотеки из соседней подпапки MototrboLibs.
+    /// Назначение: Протокол обмена с радиостанциями Motorola MOTOTRBO (DP) через запуск внешнего 32-битного скрипта read_DP.ps1.
+    /// Откуда берёт данные: Принимает IP-адрес рации от MototrboReader, запускает PowerShell x86 со скриптом read_DP.ps1 и библиотеками из MototrboLibs.
+    /// Куда передаёт данные: Передаёт сырой текстовый вывод скрипта в MototrboOutputParser и возвращает распарсенные данные (модель, S/N, каналы) в MototrboReader.
     /// </summary>
     internal sealed class MototrboPortProtocol
     {
@@ -23,14 +24,22 @@ namespace ReaderRadio.Devices.Mototrbo
         public (string Model, string Serial, List<RadioChannel> Channels) ReadCodeplug()
         {
             string currentDir = AppDomain.CurrentDomain.BaseDirectory;
-            string scriptPath = Path.Combine(currentDir, "read_DP.ps1");
-            string libsDir = Path.Combine(currentDir, "MototrboLibs");
+
+            // Основной путь в новой структуре папок с резервным поиском в корне
+            string primaryScriptPath = Path.Combine(currentDir, "Devices", "Motorola", "DP", "read_DP.ps1");
+            string fallbackScriptPath = Path.Combine(currentDir, "read_DP.ps1");
+            string scriptPath = File.Exists(primaryScriptPath) ? primaryScriptPath : fallbackScriptPath;
 
             if (!File.Exists(scriptPath))
-                throw new FileNotFoundException($"В папке приложения не найден скрипт: {scriptPath}");
+                throw new FileNotFoundException($"Не найден скрипт read_DP.ps1 ни по пути '{primaryScriptPath}', ни в корне '{fallbackScriptPath}'.");
+
+            // Папка библиотек MototrboLibs (в корне выходной директории, с резервом в Devices\Motorola\DP)
+            string primaryLibsDir = Path.Combine(currentDir, "MototrboLibs");
+            string fallbackLibsDir = Path.Combine(currentDir, "Devices", "Motorola", "DP", "MototrboLibs");
+            string libsDir = Directory.Exists(primaryLibsDir) ? primaryLibsDir : fallbackLibsDir;
 
             if (!Directory.Exists(libsDir))
-                throw new DirectoryNotFoundException($"В папке приложения не найдена папка библиотек: {libsDir}");
+                throw new DirectoryNotFoundException($"В папке приложения не найдена папка библиотек: {primaryLibsDir}");
 
             string ps32Path = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.Windows),

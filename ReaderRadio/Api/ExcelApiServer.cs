@@ -82,7 +82,7 @@ namespace ReaderRadio.Api
 
                 if (!isTest)
                 {
-                    var eps = HardwareDiscoveryService.DiscoverActiveEndpoints();
+                    var eps = ComPortFinder.DiscoverActiveEndpoints();
                     if (eps == null || eps.Count == 0) return new { isSuccess = false, error = "Активные порты не найдены." };
 
                     // При нескольких подключениях спрашиваем выбор порта в консоли

@@ -5,7 +5,9 @@ using ReaderRadio.Models;
 namespace ReaderRadio.Devices
 {
     /// <summary>
-    /// Унифицированный результат считывания данных с радиостанции (по COM, IP или из JSON-моста).
+    /// Назначение: Унифицированный контейнер результата считывания данных с радиостанции (по COM, IP или из тестового драйвера).
+    /// Откуда берёт данные: Заполняется конкретными драйверами (MotorolaGpReader, MototrboReader, IcomF3GReader, ComradeR5Reader, TestRadioReader).
+    /// Куда передаёт данные: Возвращается через контракт IRadioReader в RadioReadAndSaveService, UI (консоль/формы) и ExcelApiServer.
     /// </summary>
     public class ReadRadioResult
     {

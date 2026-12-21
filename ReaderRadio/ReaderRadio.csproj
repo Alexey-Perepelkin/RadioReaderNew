@@ -103,6 +103,8 @@
     <Compile Include="Api\ExcelApiServer.cs" />
     <Compile Include="Core\Database.cs" />
     <Compile Include="Core\DatabaseOperations.cs" />
+    <Compile Include="Devices\ComPortInfo.cs" />
+    <Compile Include="Devices\ConnectionEndpoint.cs" />
     <Compile Include="Inport\ExcelImporter.cs" />
     <Compile Include="Inport\ExcelImporterExecution.cs" />
     <Compile Include="Inport\FileTableReader.cs" />
@@ -144,8 +146,8 @@
     <Compile Include="Devices\ICOM\F3G\IcomF3GMemoryParser.cs" />
     <Compile Include="Devices\ICOM\F3G\IcomF3GPortProtocol.cs" />
     <Compile Include="Devices\ICOM\F3G\IcomF3GReader.cs" />
-    <Compile Include="Devices\Interfaces\IRadioReader.cs" />
-    <Compile Include="Devices\Interfaces\ISerialNumberWriter.cs" />
+    <Compile Include="Devices\IRadioReader.cs" />
+    <Compile Include="Devices\ISerialNumberWriter.cs" />
     <Compile Include="Devices\MOTOROLA\GP\Gp340PortProtocol.cs" />
     <Compile Include="Devices\MOTOROLA\GP\MotorolaGpMemoryParser.cs" />
     <Compile Include="Devices\MOTOROLA\GP\MotorolaGpReader.cs" />
@@ -201,12 +203,11 @@
     <Compile Include="UI\Console\MainConsoleMenu.cs" />
     <Compile Include="UI\Console\MeasurementEntryWorkflow.cs" />
     <Compile Include="UI\Console\RadioPortWorkflow.cs" />
-    <Compile Include="Utils\ByteParserUtils.cs" />
-    <Compile Include="Utils\ComPortFinder.cs" />
-    <Compile Include="Utils\HardwareDiscoveryService.cs" />
+    <Compile Include="Devices\Common\ByteParserUtils.cs" />
+    <Compile Include="Devices\ComPortFinder.cs" />
     <Compile Include="Utils\JsonFormatter.cs" />
     <Compile Include="Utils\JsonHelper.cs" />
-    <Compile Include="Utils\WinApiSerialPort.cs" />
+    <Compile Include="Devices\Common\WinApiSerialPort.cs" />
     <Content Include="Features\Invoices\Sql\InsertInvoice.sql" />
     <Content Include="Features\Invoices\Sql\InsertInvoiceItem.sql" />
     <Content Include="Features\Invoices\Sql\UpdateRadioByInvoice.sql" />
@@ -231,10 +232,14 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
+    <Content Include="Devices\MOTOROLA\DP\read_DP.ps1">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Devices\COMRADE\R5\" />
+    <Folder Include="Devices\Interfaces\" />
     <Folder Include="Features\Radios\AllowedFrequencies\Sql\" />
     <Folder Include="Features\Radios\Models\Sql\" />
     <Folder Include="UI\Forms\" />
