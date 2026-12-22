@@ -24,22 +24,13 @@ namespace ReaderRadio.Devices.Mototrbo
         public (string Model, string Serial, List<ReadChannelInfo> Channels) ReadCodeplug()
         {
             string currentDir = AppDomain.CurrentDomain.BaseDirectory;
-
-            // Основной путь в новой структуре папок с резервным поиском в корне
-            string primaryScriptPath = Path.Combine(currentDir, "Devices", "Motorola", "DP", "read_DP.ps1");
-            string fallbackScriptPath = Path.Combine(currentDir, "read_DP.ps1");
-            string scriptPath = File.Exists(primaryScriptPath) ? primaryScriptPath : fallbackScriptPath;
+            // Пути к файлам и библиотекам
+            string moduleDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Devices", "MOTOROLA", "DP");
+            string scriptPath = Path.Combine(moduleDir, "read_DP.ps1");
+            string libsDir = Path.Combine(moduleDir, "MototrboLibs");
 
             if (!File.Exists(scriptPath))
-                throw new FileNotFoundException($"Не найден скрипт read_DP.ps1 ни по пути '{primaryScriptPath}', ни в корне '{fallbackScriptPath}'.");
-
-            // Папка библиотек MototrboLibs (в корне выходной директории, с резервом в Devices\Motorola\DP)
-            string primaryLibsDir = Path.Combine(currentDir, "MototrboLibs");
-            string fallbackLibsDir = Path.Combine(currentDir, "Devices", "Motorola", "DP", "MototrboLibs");
-            string libsDir = Directory.Exists(primaryLibsDir) ? primaryLibsDir : fallbackLibsDir;
-
-            if (!Directory.Exists(libsDir))
-                throw new DirectoryNotFoundException($"В папке приложения не найдена папка библиотек: {primaryLibsDir}");
+                throw new FileNotFoundException("Не найден скрипт read_DP.ps1.", scriptPath);
 
             string ps32Path = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.Windows),
@@ -47,6 +38,7 @@ namespace ReaderRadio.Devices.Mototrbo
 
             if (!File.Exists(ps32Path))
                 ps32Path = "powershell.exe";
+
 
             var psi = new ProcessStartInfo
             {

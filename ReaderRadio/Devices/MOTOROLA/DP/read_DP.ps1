@@ -2,9 +2,13 @@
     & "$env:WINDIR\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -ExecutionPolicy Bypass -File $PSCommandPath
     exit $LASTEXITCODE
 }
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$cpsDir = "C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0"
-$logFile = "C:\RadioScript\radio_log.txt"
+$cpsDir = if ($env:MOTOTRBO_LIBS) { $env:MOTOTRBO_LIBS } else { Join-Path $PSScriptRoot "MototrboLibs" }
+$logFile = Join-Path $PSScriptRoot "read_DP.log"
+
+#$cpsDir = "C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0"
+#$logFile = "C:\RadioScript\radio_log.txt"
 
 "" | Out-File -Encoding utf8 $logFile
 

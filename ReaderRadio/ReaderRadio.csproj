@@ -57,37 +57,8 @@
     <Prefer32Bit>true</Prefer32Bit>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Common.Communication.CommonInterface">
-      <HintPath>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0\Common.Communication.CommonInterface.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Common.Communication.CommunicationPipe">
-      <HintPath>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0\Common.Communication.CommunicationPipe.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Common.Communication.XNL">
-      <HintPath>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0\Common.Communication.XNL.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Common.Communication.IshHandler">
-      <HintPath>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0\Common.Communication.IshHandler.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Common.Communication.PcrSequenceManager">
-      <HintPath>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0\Common.Communication.PcrSequenceManager.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Pba">
-      <HintPath>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0\Pba.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
-  <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
-    <Reference Include="System.Data.SQLite, Version=1.0.119.0, Culture=neutral, PublicKeyToken=db937bc2d44ff139, processorArchitecture=MSIL">
-      <HintPath>..\packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\lib\net46\System.Data.SQLite.dll</HintPath>
-    </Reference>
     <Reference Include="System.Management" />
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Web" />
@@ -100,51 +71,12 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Api\DbViewerServer.cs" />
+    <Compile Include="Api\DefaultRadioModels.cs" />
     <Compile Include="Api\ExcelApiServer.cs" />
-    <Compile Include="Core\Database.cs" />
-    <Compile Include="Core\DatabaseOperations.cs" />
     <Compile Include="Devices\ComPortInfo.cs" />
     <Compile Include="Devices\ConnectionEndpoint.cs" />
+    <Compile Include="Api\RadioModelCatalog.cs" />
     <Compile Include="Devices\ReadChannelInfo.cs" />
-    <Compile Include="Inport\ExcelImporter.cs" />
-    <Compile Include="Inport\ExcelImporterExecution.cs" />
-    <Compile Include="Inport\FileTableReader.cs" />
-    <Compile Include="Inport\ImportModels.cs" />
-    <Compile Include="Core\Models\AllowedFrequency.cs" />
-    <Compile Include="Core\Models\Assembly.cs" />
-    <Compile Include="Core\Models\Department.cs" />
-    <Compile Include="Core\Models\Employee.cs" />
-    <Compile Include="Core\Models\Enterprise.cs" />
-    <Compile Include="Core\Models\Invoice.cs" />
-    <Compile Include="Core\Models\InvoiceItem.cs" />
-    <Compile Include="Core\Models\InvoiceType.cs" />
-    <Compile Include="Core\Models\ModelParameterNorm.cs" />
-    <Compile Include="Core\Models\Owner.cs" />
-    <Compile Include="Core\Models\Part.cs" />
-    <Compile Include="Core\Models\PartModelCompatibility.cs" />
-    <Compile Include="Core\Models\Position.cs" />
-    <Compile Include="Core\Models\RadioChannel.cs" />
-    <Compile Include="Core\Models\RadioFrequencyHistory.cs" />
-    <Compile Include="Core\Models\RadioMeasurement.cs" />
-    <Compile Include="Core\Models\RadioModel.cs" />
-    <Compile Include="Core\Models\RadioRecord.cs" />
-    <Compile Include="Core\Models\RadioStatus.cs" />
-    <Compile Include="Core\Models\RepairLog.cs" />
-    <Compile Include="Core\Models\Service.cs" />
-    <Compile Include="Core\Models\Station.cs" />
-    <Compile Include="Data\DatabaseContext.cs" />
-    <Compile Include="Data\Repositories\BaseRepository.cs" />
-    <Compile Include="Features\Radios\History\FrequencyHistoryRepository.cs" />
-    <Compile Include="Features\Invoices\InvoiceRepository.cs" />
-    <Compile Include="Features\Organization\LookupRepository.cs" />
-    <Compile Include="Features\Maintenance\MeasurementRepository.cs" />
-    <Compile Include="Features\Radios\Records\RadioRepository.cs" />
-    <Compile Include="Data\Schema\InvoiceSchema.cs" />
-    <Compile Include="Data\Schema\MaintenanceSchema.cs" />
-    <Compile Include="Data\Schema\OrganizationSchema.cs" />
-    <Compile Include="Data\Schema\RadioSchema.cs" />
-    <Compile Include="Data\SqlQueryLoader.cs" />
     <Compile Include="Devices\ICOM\F3G\IcomF3GMemoryParser.cs" />
     <Compile Include="Devices\ICOM\F3G\IcomF3GPortProtocol.cs" />
     <Compile Include="Devices\ICOM\F3G\IcomF3GReader.cs" />
@@ -156,123 +88,148 @@
     <Compile Include="Devices\MOTOROLA\DP\MototrboOutputParser.cs" />
     <Compile Include="Devices\MOTOROLA\DP\MototrboPortProtocol.cs" />
     <Compile Include="Devices\MOTOROLA\DP\MototrboReader.cs" />
-    <Compile Include="Devices\MOTOROLA\DP\XnlMessageExecutor.cs" />
     <Compile Include="Devices\RadioReaderRegistry.cs" />
     <Compile Include="Devices\ReadRadioResult.cs" />
     <Compile Include="Devices\RadioTest\TestRadioReader.cs" />
-    <EmbeddedResource Include="Core\CreateTables.sql" />
-    <Content Include="Features\Invoices\Sql\CreateTables.sql" />
-    <Compile Include="Features\Radios\AllowedFrequencies\AllowedFrequency.cs" />
-    <Compile Include="Features\Maintenance\Assembly.cs" />
-    <Compile Include="Features\Organization\Department.cs" />
-    <Compile Include="Features\Organization\Employee.cs" />
-    <Compile Include="Features\Organization\Enterprise.cs" />
-    <Compile Include="Features\Radios\RadioStatus.cs" />
-    <Compile Include="Features\Invoices\Invoice.cs" />
-    <Compile Include="Features\Invoices\InvoiceItem.cs" />
-    <Compile Include="Features\Maintenance\ModelParameterNorm.cs" />
-    <Compile Include="Features\Organization\Owner.cs" />
-    <Compile Include="Features\Maintenance\Part.cs" />
-    <Compile Include="Features\Maintenance\PartModelCompatibility.cs" />
-    <Compile Include="Features\Organization\Position.cs" />
-    <Compile Include="Features\Radios\Records\RadioChannel.cs" />
-    <Compile Include="Features\Radios\History\RadioFrequencyHistory.cs" />
-    <Compile Include="Features\Maintenance\RadioMeasurement.cs" />
-    <Compile Include="Features\Radios\Models\RadioModel.cs" />
-    <Compile Include="Features\Radios\Records\RadioRecord.cs" />
-    <Compile Include="Features\Maintenance\RepairLog.cs" />
-    <Compile Include="Features\Organization\Service.cs" />
-    <Compile Include="Features\Organization\Station.cs" />
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Common.Communication.CommonInterface.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Common.Communication.CommunicationPipe.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Common.Communication.IshHandler.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Common.Communication.PcrSequenceManager.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Common.Communication.RcmpWrapper.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Common.Communication.TetraUtility.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Common.Communication.XNL.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\CommonCommunicationError.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\CommonCommunicationUtility.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\CommonError.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\CommonLib.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\CommonParameters.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\GeneralError.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\Pba.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\VerifyUtility.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Devices\MOTOROLA\DP\MototrboLibs\XnlAuthentication.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Services\DictionaryEditorService.cs" />
-    <Compile Include="Services\DatabaseInspectorService.cs" />
-    <Compile Include="Services\DictionaryRepositoryService.cs" />
-    <Compile Include="Services\ExcelImportService.cs" />
-    <Compile Include="Services\FrequencyCheckService.cs" />
-    <Compile Include="Services\LocalizationService.cs" />
-    <Compile Include="Services\OleDbSourceReader.cs" />
-    <Compile Include="Services\RadioModelResolver.cs" />
-    <Compile Include="Services\RadioReadAndSaveService.cs" />
-    <Compile Include="Services\RadioStorageService.cs" />
-    <Compile Include="Services\SettingsService.cs" />
-    <Compile Include="UI\Console\ConsoleModeHelper.cs" />
-    <Compile Include="UI\Console\ConsoleModuleRegistry.cs" />
-    <Compile Include="UI\Console\DatabaseConsoleWorkflow.cs" />
-    <Compile Include="UI\Console\DictionaryEditorWorkflow.cs" />
-    <Compile Include="UI\Console\ExcelImportWorkflow.cs" />
-    <Compile Include="UI\Console\Interfaces\ConsoleUiHelper.cs" />
-    <Compile Include="UI\Console\Interfaces\IConsoleMenuModule.cs" />
-    <Compile Include="UI\Console\JournalEntryWorkflow.cs" />
-    <Compile Include="UI\Console\MainConsoleMenu.cs" />
-    <Compile Include="UI\Console\MeasurementEntryWorkflow.cs" />
-    <Compile Include="UI\Console\RadioPortWorkflow.cs" />
     <Compile Include="Devices\Common\ByteParserUtils.cs" />
     <Compile Include="Devices\ComPortFinder.cs" />
     <Compile Include="Utils\JsonFormatter.cs" />
     <Compile Include="Utils\JsonHelper.cs" />
     <Compile Include="Devices\Common\WinApiSerialPort.cs" />
-    <Content Include="Features\Invoices\Sql\InsertInvoice.sql" />
-    <Content Include="Features\Invoices\Sql\InsertInvoiceItem.sql" />
-    <Content Include="Features\Invoices\Sql\UpdateRadioByInvoice.sql" />
-    <Content Include="Features\Maintenance\Sql\CreateTables.sql" />
-    <Content Include="Features\Maintenance\Sql\InsertMeasurement.sql" />
-    <Content Include="Features\Maintenance\Sql\UpdateRadioAfterMeasurement.sql" />
-    <Content Include="Features\Organization\Sql\CreateTables.sql" />
-    <Content Include="Features\Organization\Sql\GetAllowedFrequenciesByEnterprise.sql" />
-    <Content Include="Features\Organization\Sql\GetRadioModels.sql" />
-    <Content Include="Features\Organization\Sql\InsertAllowedFrequency.sql" />
-    <Content Include="Features\Organization\Sql\InsertEmployee.sql" />
-    <Content Include="Features\Organization\Sql\InsertEnterprise.sql" />
-    <Content Include="Features\Organization\Sql\InsertOwner.sql" />
-    <Content Include="Features\Organization\Sql\InsertRadioModel.sql" />
-    <Content Include="Features\Organization\Sql\InsertService.sql" />
-    <Content Include="Features\Radios\Sql\CreateTables.sql" />
-    <Content Include="Features\Radios\History\Sql\GetFrequencyHistoryByRadio.sql" />
-    <Content Include="Features\Radios\Records\Sql\GetRadioBySerial.sql" />
-    <Content Include="Features\Radios\History\Sql\InsertFrequencyHistory.sql" />
-    <Content Include="Features\Radios\Records\Sql\InsertRadio.sql" />
-    <Content Include="Features\Radios\Records\Sql\UpdateRadio.sql" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
     <Content Include="Devices\MOTOROLA\DP\read_DP.ps1">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Devices\COMRADE\R5\" />
     <Folder Include="Devices\Interfaces\" />
-    <Folder Include="Features\Radios\AllowedFrequencies\Sql\" />
-    <Folder Include="Features\Radios\Models\Sql\" />
-    <Folder Include="UI\Forms\" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Features\**\*.sql">
+    <None Include="Features\Invoices\Sql\CreateTables.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Invoices\Sql\InsertInvoice.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Invoices\Sql\InsertInvoiceItem.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Invoices\Sql\UpdateRadioByInvoice.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Maintenance\Sql\CreateTables.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Maintenance\Sql\InsertMeasurement.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Maintenance\Sql\UpdateRadioAfterMeasurement.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\CreateTables.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\GetAllowedFrequenciesByEnterprise.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\GetEmployeeByFullName.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\GetEmployeeInvoiceHistory.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\GetRadioModels.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\InsertAllowedFrequency.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\InsertEmployee.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\InsertEnterprise.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\InsertOwner.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\InsertRadioModel.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Organization\Sql\InsertService.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Radios\History\Sql\GetFrequencyHistoryByRadio.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Radios\History\Sql\InsertFrequencyHistory.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Radios\Records\Sql\GetRadioBySerial.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Radios\Records\Sql\InsertRadio.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Radios\Records\Sql\UpdateRadio.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Features\Radios\Sql\CreateTables.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
-  <Import Project="..\packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\Stub.System.Data.SQLite.Core.NetFramework.targets" Condition="Exists('..\packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\Stub.System.Data.SQLite.Core.NetFramework.targets')" />
-  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
-    <PropertyGroup>
-      <ErrorText>Данный проект ссылается на пакеты NuGet, отсутствующие на этом компьютере. Используйте восстановление пакетов NuGet, чтобы скачать их.  Дополнительную информацию см. по адресу: http://go.microsoft.com/fwlink/?LinkID=322105. Отсутствует следующий файл: {0}.</ErrorText>
-    </PropertyGroup>
-    <Error Condition="!Exists('..\packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\Stub.System.Data.SQLite.Core.NetFramework.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\Stub.System.Data.SQLite.Core.NetFramework.targets'))" />
-  </Target>
-  <Target Name="CopyMototrboRuntime" AfterTargets="Build">
-    <PropertyGroup>
-      <CpsDir>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0</CpsDir>
-      <MototrboTargetDir>$(TargetDir)MototrboLibs</MototrboTargetDir>
-    </PropertyGroup>
-    <Exec Condition="Exists('$(CpsDir)')" Command="robocopy &quot;$(CpsDir)&quot; &quot;$(MototrboTargetDir)&quot; /E /XO /NFL /NDL /NJH /NJS /NC /NS /NP || if %ERRORLEVEL% LEQ 7 exit 0" />
-  </Target>
-  <Target Name="CopyMototrboRuntime" AfterTargets="Build">
-    <PropertyGroup>
-      <CpsDir>C:\Program Files (x86)\Motorola\MOTOTRBO CPS 2.0</CpsDir>
-      <MototrboTargetDir>$(TargetDir)MototrboLibs</MototrboTargetDir>
-    </PropertyGroup>
-    <Exec Condition="Exists('$(CpsDir)')" Command="robocopy &quot;$(CpsDir)&quot; &quot;$(MototrboTargetDir)&quot; /E /XO /NFL /NDL /NJH /NJS /NC /NS /NP || if %ERRORLEVEL% LEQ 7 exit 0" />
-  </Target>
 </Project>

@@ -1,85 +1,73 @@
-﻿using System;
-using System.IO;
-using System.Linq;
+﻿// Назначение: Точка входа автономного HTTP API-сервера ReaderRadio для работы с Excel без базы данных и меню.
+// Откуда берёт данные: Драйверы радиостанций через RadioReaderRegistry и входящие HTTP-запросы Excel.
+// Куда передаёт данные: Отдаёт данные в ExcelApiServer и выводит журнал действий в консоль.
+
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using ReaderRadio.Api;
-using ReaderRadio.Core;
-using ReaderRadio.Data;
 using ReaderRadio.Devices;
-using ReaderRadio.Services;
-using ReaderRadio.UI.Console;
 
 namespace ReaderRadio
 {
-    /// <summary>
-    /// Назначение: Главная точка входа консольного приложения ReaderRadio.
-    /// Откуда берёт данные: Читает настройки из settings.json, аргументы командной строки (--api-only) и регистрирует драйверы из сборки.
-    /// Куда передаёт данные: Инициализирует БД SQLite (Core.Database), запускает HTTP API для Excel (5055), веб-просмотрщик БД (5056) и главное меню.
-    /// </summary>
-    internal class Program
+    class Program
     {
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr GetStdHandle(int nStdHandle);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetConsoleMode(IntPtr hConsoleHandle, out uint lpMode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetConsoleMode(IntPtr hConsoleHandle, uint dwMode);
+
+        static void DisableQuickEdit()
+        {
+            try
+            {
+                IntPtr consoleHandle = GetStdHandle(-10);
+                if (GetConsoleMode(consoleHandle, out uint consoleMode))
+                {
+                    consoleMode &= ~0x0040u;
+                    consoleMode |= 0x0080u;
+                    SetConsoleMode(consoleHandle, consoleMode);
+                }
+            }
+            catch { }
+        }
+
         static void Main(string[] args)
         {
-            Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
-            ReaderRadio.Utils.ConsoleModeHelper.DisableQuickEdit();
+            DisableQuickEdit();
+            Console.OutputEncoding = Encoding.UTF8;
+            Console.InputEncoding = Encoding.UTF8;
+            Console.Title = "ReaderRadio API Server (Excel)";
 
-            bool apiOnly = args != null && args.Any(a =>
-                string.Equals(a, "--api-only", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(a, "-api", StringComparison.OrdinalIgnoreCase));
-
-            // 1. Загружаем настройки из settings.json и инициализируем локализацию (Language: "ru" или "en")
-            var settings = new SettingsService();
-            var loc = new LocalizationService(settings);
-            Console.Title = loc.T("AppTitle");
-
-            // 2. Инициализируем базу данных SQLite (новый движок Core.Database + временный контекст для старых пунктов меню)
-            string dbPath = settings.Get("DatabasePath", "Data\\ReaderRadio.sqlite");
-            var db = new Database(dbPath);
-            var dbContext = new DatabaseContext(dbPath);
-            dbContext.Initialize();
-
-            // 3. Инициализируем драйверы радиостанций и сервисы приложения
-            string connectionString = $"Data Source={dbPath};Version=3;";
             var readers = RadioReaderRegistry.DiscoverAll();
-            var readService = new RadioReadAndSaveService(db, readers);
+            int apiPort = 5055;
 
-            // 4. Запускаем локальный HTTP API-сервер для надстройки Excel и главное меню (или режим только API)
-            using (var apiServer = new ExcelApiServer(readers, readService, port: 5055))
+            Console.WriteLine("==========================================");
+            Console.WriteLine("   ReaderRadio API Server (без БД)        ");
+            Console.WriteLine("==========================================");
+            Console.WriteLine($"Загружено драйверов устройств: {readers.Count}");
+            Console.WriteLine($"Адрес API: http://localhost:{apiPort}/api/");
+            Console.WriteLine("Ожидание запросов от Excel... (Ctrl+C для выхода)\n");
+
+            using (var apiServer = new ExcelApiServer(readers, apiPort))
             {
                 apiServer.Start();
 
-                if (apiOnly)
+                var quitEvent = new ManualResetEvent(false);
+                Console.CancelKeyPress += (s, e) =>
                 {
-                    Console.Title = $"{loc.T("AppTitle")} — Монитор считывания для Excel ({apiServer.BaseUrl})";
-                    Console.WriteLine("=================================================================");
-                    Console.WriteLine("  ReaderRadio: Режим считывания для Excel (без меню)");
-                    Console.WriteLine($"  API сервер активен: {apiServer.BaseUrl}");
-                    Console.WriteLine("  Ожидание команд от Excel... (закройте окно для выхода)");
-                    Console.WriteLine("=================================================================\n");
-
-                    using (var exitEvent = new ManualResetEvent(false))
-                    {
-                        Console.CancelKeyPress += (s, e) => { e.Cancel = true; exitEvent.Set(); };
-                        exitEvent.WaitOne();
-                    }
-                    return;
-                }
-
-                // Штатный интерактивный режим с главным меню и автономным веб-просмотрщиком БД на порту 5056
-                using (var dbViewer = new DbViewerServer(db, port: 5056))
-                {
-                    dbViewer.Start();
-
-                    var dbInspector = new DatabaseInspectorService(connectionString);
-                    var excelImporter = new ExcelImportService(connectionString);
-                    var dictRepo = new DictionaryRepositoryService(connectionString);
-                    var registry = new ConsoleModuleRegistry(dbContext, readService, readers, dbInspector, excelImporter, dictRepo, loc);
-
-                    Console.Title = $"{loc.T("AppTitle")} | Excel API: {apiServer.BaseUrl} | БД: {dbViewer.ViewerUrl}";
-                    var mainMenu = new MainConsoleMenu(registry, loc, apiServer.BaseUrl);
-                    mainMenu.Run();
-                }
+                    e.Cancel = true;
+                    quitEvent.Set();
+                };
+                quitEvent.WaitOne();
             }
+
+            Console.WriteLine("\nСервер остановлен.");
         }
     }
 }
