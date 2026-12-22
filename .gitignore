@@ -361,3 +361,19 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Common.Communication.CommonInterface.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Common.Communication.CommunicationPipe.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Common.Communication.IshHandler.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Common.Communication.PcrSequenceManager.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Common.Communication.RcmpWrapper.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Common.Communication.TetraUtility.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Common.Communication.XNL.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/CommonCommunicationError.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/CommonCommunicationUtility.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/CommonError.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/CommonLib.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/CommonParameters.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/GeneralError.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Pba.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/VerifyUtility.dll
+/ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/XnlAuthentication.dll
