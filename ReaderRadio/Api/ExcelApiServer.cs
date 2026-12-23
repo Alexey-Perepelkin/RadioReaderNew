@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -11,25 +10,23 @@ using ReaderRadio.Devices;
 namespace ReaderRadio.Api
 {
     /// <summary>
-    /// Назначение: Встроенный локальный HTTP API-сервер для считывания радиостанций и получения списка портов из надстройки Excel (без БД).
-    /// Откуда берёт данные: Принимает HTTP-запросы (/api/ping, /api/ports, /api/read), сканирует порты через ComPortFinder и считывает рации через IRadioReader.
-    /// Куда передаёт данные: Возвращает JSON-ответы обратно в макросы Excel VBA и выводит журнал действий в консоль.
+    /// Назначение: Встроенный локальный HTTP-сервер для приёма запросов от надстройки Excel и отправки JSON-ответов.
+    /// Откуда берёт данные: Принимает HTTP-запросы на localhost:5055/api/ и передаёт их в ExcelApiHandler.
+    /// Куда передаёт данные: Сериализует ответы в UTF-8 JSON и отправляет обратно в Excel VBA.
     /// </summary>
     public class ExcelApiServer : IDisposable
     {
         private readonly HttpListener _listener = new HttpListener();
-        private readonly IReadOnlyList<IRadioReader> _readers;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
-        private readonly object _lock = new object();
+        private readonly ExcelApiHandler _handler;
         private CancellationTokenSource _cts;
 
         public string BaseUrl { get; }
 
-        private readonly RadioModelCatalog _modelCatalog = new RadioModelCatalog();
         public ExcelApiServer(IEnumerable<IRadioReader> readers, int port = 5055)
         {
             BaseUrl = $"http://localhost:{port}/api/";
-            _readers = (readers ?? throw new ArgumentNullException(nameof(readers))).ToList();
+            _handler = new ExcelApiHandler(readers);
             _listener.Prefixes.Add(BaseUrl);
         }
 
@@ -49,7 +46,7 @@ namespace ReaderRadio.Api
             });
         }
 
-        /// <summary>Обрабатывает маршруты /api/ping, /api/ports и /api/read и возвращает JSON.</summary>
+        /// <summary>Маршрутизирует запросы /api/ping, /api/ports и /api/read в обработчик и возвращает JSON.</summary>
         private void HandleRequest(HttpListenerContext ctx)
         {
             ctx.Response.ContentType = "application/json; charset=utf-8";
@@ -60,20 +57,13 @@ namespace ReaderRadio.Api
                 object payload;
 
                 if (path == "/api/ping")
-                {
                     payload = new { isSuccess = true };
-                }
                 else if (path == "/api/ports")
-                {
-                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [Excel -> API] Запрос списка портов...");
-                    payload = GetPortsPayload();
-                }
+                    payload = _handler.GetPortsPayload();
                 else if (path == "/api/read")
-                {
-                    bool isTest = "true".Equals(ctx.Request.QueryString["test"], StringComparison.OrdinalIgnoreCase);
-                    string requestedPort = ctx.Request.QueryString["port"];
-                    payload = ReadRadio(requestedPort, isTest);
-                }
+                    payload = _handler.ReadRadio(
+                        ctx.Request.QueryString["port"],
+                        "true".Equals(ctx.Request.QueryString["test"], StringComparison.OrdinalIgnoreCase));
                 else
                 {
                     ctx.Response.StatusCode = 404;
@@ -88,132 +78,6 @@ namespace ReaderRadio.Api
                 ctx.Response.StatusCode = 500;
                 SendJson(ctx.Response, new { isSuccess = false, error = ex.Message });
             }
-        }
-
-        /// <summary>При каждом вызове заново сканирует активные COM и USB-IP порты для выбора в Excel.</summary>
-        private object GetPortsPayload()
-        {
-            var eps = ComPortFinder.DiscoverActiveEndpoints()
-                .Select(e => new
-                {
-                    target = e.Target,
-                    title = e.DisplayTitle,
-                    isNetwork = e.IsNetwork
-                })
-                .ToList();
-
-            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [API -> Excel] Найдено активных портов: {eps.Count}");
-
-            return new
-            {
-                isSuccess = true,
-                count = eps.Count,
-                ports = eps
-            };
-        }
-
-        /// <summary>При isTest=true читает TestRadioReader, иначе читает указанный порт или возвращает список портов в Excel.</summary>
-        private object ReadRadio(string requestedPort, bool isTest)
-        {
-            if (!Monitor.TryEnter(_lock))
-            {
-                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [API] Запрос отклонён: считывание уже выполняется.");
-                return new { isSuccess = false, error = "Считывание уже выполняется." };
-            }
-
-            try
-            {
-                var testReader = _readers.FirstOrDefault(r => r.GetType().Name == "TestRadioReader");
-                string port = "TEST";
-                IRadioReader reader = testReader;
-                ReadRadioResult res = null;
-
-                if (isTest)
-                {
-                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [Excel -> API] Тестовое считывание...");
-                    res = reader?.Read(port);
-                }
-                else
-                {
-                    port = requestedPort?.Trim();
-
-                    if (string.IsNullOrEmpty(port))
-                    {
-                        var eps = ComPortFinder.DiscoverActiveEndpoints();
-                        if (eps == null || eps.Count == 0)
-                        {
-                            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [API -> Excel] Активные порты не найдены.");
-                            return new { isSuccess = false, error = "Активные порты не найдены." };
-                        }
-
-                        // Если портов несколько, а Excel не передал ?port=... — отдаём список обратно в Excel без зависания в консоли
-                        if (eps.Count > 1)
-                        {
-                            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [API -> Excel] Найдено портов: {eps.Count} (выбор в Excel).");
-                            return new
-                            {
-                                isSuccess = false,
-                                needPortSelection = true,
-                                error = "Обнаружено несколько портов. Выберите порт в Excel.",
-                                ports = eps.Select(e => new
-                                {
-                                    target = e.Target,
-                                    title = e.DisplayTitle,
-                                    isNetwork = e.IsNetwork
-                                }).ToList()
-                            };
-                        }
-
-                        port = eps[0].Target;
-                    }
-
-                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [Excel -> API] Считывание порта {port}...");
-
-                    // Опрашиваем драйверы строго по одному разу без повторного перечитывания
-                    foreach (var candidate in _readers)
-                    {
-                        if (candidate == testReader) continue;
-                        var attempt = candidate.Read(port);
-                        if (attempt != null && attempt.IsSuccess)
-                        {
-                            reader = candidate;
-                            res = attempt;
-                            break;
-                        }
-                    }
-                }
-
-                if (res == null || !res.IsSuccess)
-                {
-                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [API -> Excel] На {port} рация не ответила.");
-                    return new { isSuccess = false, error = $"На {port} рация не ответила." };
-                }
-
-                string displayModel = _modelCatalog.ResolveDisplayName(res.ModelName);
-                string modelLog = displayModel == res.ModelName ? res.ModelName : $"{displayModel} [{res.ModelName}]";
-
-                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [API -> Excel] ({port}) {reader.Manufacturer} {modelLog} №{res.SerialNumber} ({res.Channels.Count} кан.)");
-
-                return new
-                {
-                    isSuccess = true,
-                    manufacturer = reader.Manufacturer,
-                    modelName = displayModel,
-                    rawModelName = res.ModelName,
-                    serialNumber = res.SerialNumber,
-                    networkId = res.NetworkId ?? "",
-                    channels = res.Channels.Select(c => new
-                    {
-                        channelNumber = c.ChannelNumber,
-                        channelName = c.ChannelName,
-                        rx = c.RxFrequencyText,
-                        tx = c.TxFrequencyText,
-                        squelch = c.SquelchCode
-                    }).ToList()
-                };
-
-            }
-            finally { Monitor.Exit(_lock); }
         }
 
         private void SendJson(HttpListenerResponse res, object data)
