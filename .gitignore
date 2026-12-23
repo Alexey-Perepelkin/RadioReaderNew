@@ -377,3 +377,8 @@ FodyWeavers.xsd
 /ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/Pba.dll
 /ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/VerifyUtility.dll
 /ReaderRadio/Devices/MOTOROLA/DP/MototrboLibs/XnlAuthentication.dll
+/ReaderRadio/Features
+/ReaderRadio/Core
+/ReaderRadio/Data
+/ReaderRadio/Inport
+/ReaderRadio/Services

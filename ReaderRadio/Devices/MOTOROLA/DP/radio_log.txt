@@ -1,0 +1,4 @@
+﻿
+Error: Exception calling "Connect" with "1" argument(s): "CommunicationPipeOpenTimeout"
+Inner: CommunicationPipeOpenTimeout
+Elapsed: 5,199 sec
